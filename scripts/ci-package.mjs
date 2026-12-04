@@ -57,6 +57,36 @@ for (const rel of iconFiles) {
 run('pnpm run dist:prepare')
 run('pnpm run compilers:stage')
 run('pnpm run build')
-run(`pnpm exec electron-builder --${platform} --${arch}`)
+// 发布由 release workflow 统一上传。这里禁止 electron-builder 再推一次 GitHub Release。
+run(`pnpm exec electron-builder --${platform} --${arch} --publish never`)
+
+const releaseDir = path.join(process.cwd(), 'release')
+const stagedDir = path.join(process.cwd(), 'release-out')
+fs.mkdirSync(stagedDir, { recursive: true })
+const installerRe = /^CHM Assistant-v\d.*\.(dmg|zip|exe|AppImage|deb)$/
+const staged = []
+for (const name of fs.readdirSync(releaseDir)) {
+  const full = path.join(releaseDir, name)
+  if (!fs.statSync(full).isFile() || !installerRe.test(name)) {
+    continue
+  }
+  const destName = name.replace(/ /g, '-')
+  const dest = path.join(stagedDir, destName)
+  if (fs.existsSync(dest)) {
+    console.error(`[ci-package] 重复的安装包文件名: ${destName}`)
+    process.exit(1)
+  }
+  fs.copyFileSync(full, dest)
+  staged.push(destName)
+  console.log(`[ci-package] stage ${destName}`)
+}
+
+const expected = platform === 'win' ? 1 : 2
+if (staged.length !== expected) {
+  console.error(
+    `[ci-package] 期望 ${expected} 个安装包，实际 ${staged.length}: ${staged.join(', ') || '(空)'}`,
+  )
+  process.exit(1)
+}
 
 console.log(`[ci-package] done: ${platform}-${arch}`)
