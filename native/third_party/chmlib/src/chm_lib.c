@@ -84,6 +84,16 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
+/* Node/Electron 在 Linux 上带 -D_FILE_OFFSET_BITS=64，pread/lseek 已是 64 位偏移。
+   新版 glibc 不再声明 pread64/lseek64。 */
+#if defined(CHM_USE_IO64) && defined(_FILE_OFFSET_BITS) && _FILE_OFFSET_BITS == 64
+#ifndef pread64
+#define pread64(fd, buf, count, offset) pread((fd), (buf), (size_t)(count), (off_t)(offset))
+#endif
+#ifndef lseek64
+#define lseek64(fd, offset, whence) lseek((fd), (off_t)(offset), (whence))
+#endif
+#endif
 /* #include <dmalloc.h> */
 #endif
 

@@ -43,7 +43,7 @@
         [
           "OS=='linux'",
           {
-            "defines": ["CHM_MT", "CHM_USE_PREAD", "CHM_USE_IO64"],
+            "defines": ["CHM_MT", "CHM_USE_PREAD", "CHM_USE_IO64", "_LARGEFILE64_SOURCE"],
             "link_settings": { "libraries": ["-pthread"] }
           }
         ],
