@@ -31,6 +31,7 @@ function pickAsset(assets, version) {
 const assets = [
   { name: 'elevate.exe' },
   { name: 'CHM.Assistant.exe' },
+  { name: 'CHM-Assistant-v0.1.0-win-x64-portable.exe' },
   { name: 'CHM-Assistant-v0.1.0-win-x64.exe' },
   { name: 'CHM.Assistant-v0.1.0-win-x64.exe' },
   { name: 'CHM Assistant-v0.1.0-win-x64.exe' },
@@ -38,6 +39,7 @@ const assets = [
 
 assert.equal(isWinInstallerAsset('elevate.exe'), false)
 assert.equal(isWinInstallerAsset('CHM.Assistant.exe'), false)
+assert.equal(isWinInstallerAsset('CHM-Assistant-v0.1.0-win-x64-portable.exe'), false)
 assert.equal(isWinInstallerAsset('CHM-Assistant-v0.1.0-win-x64.exe'), true)
 
 const picked = pickAsset(assets, '0.1.0')

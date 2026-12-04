@@ -134,7 +134,8 @@
     "win": {
       "icon": "icon.ico",
       "target": [
-        "nsis"
+        "nsis",
+        "portable"
       ]
     },
     "linux": {
@@ -150,7 +151,11 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "uninstallDisplayName": "${productName} v${version}"
+      "uninstallDisplayName": "${productName} v${version}",
+      "artifactName": "${productName}-v${version}-${os}-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "${productName}-v${version}-${os}-${arch}-portable.${ext}"
     }
   }
 }

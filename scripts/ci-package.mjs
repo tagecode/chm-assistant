@@ -81,7 +81,7 @@ for (const name of fs.readdirSync(releaseDir)) {
   console.log(`[ci-package] stage ${destName}`)
 }
 
-const expected = platform === 'win' ? 1 : 2
+const expected = 2
 if (staged.length !== expected) {
   console.error(
     `[ci-package] 期望 ${expected} 个安装包，实际 ${staged.length}: ${staged.join(', ') || '(空)'}`,

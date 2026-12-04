@@ -124,13 +124,13 @@ jobs:
           body: |
             ## 安装说明
 
-            产物命名：`CHM-Assistant-v{version}-{os}-{arch}.{ext}`
+            产物命名：`CHM-Assistant-v{version}-{os}-{arch}.{ext}`。Windows 绿色版文件名带 `-portable`。
 
             | 平台 | 架构 | 格式 | 备注 |
             |------|------|------|------|
             | macOS | arm64 | `.dmg` / `.zip` | Apple Silicon |
             | macOS | x64 | `.dmg` / `.zip` | Intel Mac |
-            | Windows | x64 | `.exe` (NSIS) | 内置 `chmcmd`（GPL-2，见 NOTICES）；可选自装 `hhc.exe` |
+            | Windows | x64 | NSIS 安装版 `.exe`、绿色版 `-portable.exe` | 安装版可自选目录；内置 `chmcmd`（GPL-2，见 NOTICES）；可选自装 `hhc.exe` |
             | Linux | x64 / arm64 | `.AppImage` / `.deb` | 内置 `chmcmd`（GPL-2，见 NOTICES） |
 
             未签名构建：macOS 首次打开可能需在系统设置中允许。
