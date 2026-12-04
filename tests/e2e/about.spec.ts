@@ -6,7 +6,7 @@ test.describe('关于', () => {
     await page.getByRole('button', { name: '关于' }).click()
 
     await expect(page.getByRole('heading', { level: 1, name: '关于 CHM 助手' })).toBeVisible()
-    await expect(page.getByText('版本 v0.1.0')).toBeVisible()
+    await expect(page.getByText('版本 v0.2.0')).toBeVisible()
     await expect(page.getByRole('button', { name: 'tagecode/chm-assistant' })).toBeVisible()
 
     const popupPromise = page.waitForEvent('popup')
