@@ -25,7 +25,14 @@ export function extractMarkdownResourceRefs(markdown: string): string[] {
   const re = new RegExp(RESOURCE_REF.source, 'g')
   while ((m = re.exec(markdown)) !== null) {
     const ref = (m[1] ?? m[2] ?? '').trim()
-    if (!ref || /^https?:/i.test(ref) || ref.startsWith('#') || ref.startsWith('data:')) {
+    if (
+      !ref ||
+      /^https?:/i.test(ref) ||
+      ref.startsWith('//') ||
+      ref.startsWith('#') ||
+      ref.startsWith('data:') ||
+      ref.startsWith('mailto:')
+    ) {
       continue
     }
     refs.push(ref.replace(/\\/g, '/'))
