@@ -150,8 +150,8 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 
 | 属性 | 内容 |
 |------|------|
-| 最近评估 | 2026-08-13 |
-| 评估依据 | 仓库实现 + `pnpm run test:mvp`（19 通过 / 0 失败 / 1 跳过，跳过为超大 CHM 人工项） |
+| 最近评估 | 2026-12-05 |
+| 评估依据 | 仓库实现 + `pnpm run test:mvp`（20 通过 / 0 失败 / 1 跳过，跳过为超大 CHM 人工项） |
 | 范围 | §1～§7（不含 §8 Post-MVP） |
 
 ### 11.1 状态图例
@@ -181,7 +181,7 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 
 **里程碑粗估**：M1 阅读 ~100% · M2 搜索/会话 P0 100%（*MVP-S* 5.6 真实进度未做） · M3 创作/编译 ~97%。
 
-**发布建议**：主链路可演示；`test:mvp` 19/0/1 通过（GBK 样例已入库，自动覆盖 7.1；目录滚动同步 5.5 自动验证）。请按 [mvp-acceptance-signoff.md](./mvp-acceptance-signoff.md) 完成 §7 人工签核后再标「MVP 可发布」。
+**发布建议**：主链路可演示；`test:mvp` 20/0/1 通过（2026-12-05，win32-x64；GBK 打开/目录/正文/全文搜索/页内关键词与目录滚动同步均自动通过）。请按 [mvp-acceptance-signoff.md](./mvp-acceptance-signoff.md) 完成 §7 人工签核后再标「MVP 可发布」。
 
 ### 11.3 §1 工程与架构
 
@@ -270,7 +270,7 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 
 ### 11.10 建议优先补齐（发版前）
 
-1. **§7 人工签核**：`test:mvp` 已 19/0/1 通过（跳过为超大 CHM 人工项），按 [mvp-acceptance-signoff.md](./mvp-acceptance-signoff.md) 勾选 7.1～7.5 人工清单并签核。
+1. **§7 人工签核**：`test:mvp` 已于 2026-12-05 在 win32-x64 上 20/0/1 通过（跳过为超大 CHM 人工项）。自动化基线已写入 [mvp-acceptance-signoff.md](./mvp-acceptance-signoff.md)，7.1～7.5 的界面与安装包勾选仍待人工完成。
 2. **超大样例（7.4.large）**：设置 `CHM_ASSISTANT_LARGE_SAMPLE` 解锁最后一项自动用例。
 3. **§7.5**：mac / linux 安装包构建后人工安装验证（win-x64 NSIS 已通过自动检测）。
 4. （可选）**§5.4** 搜索结果列表关键词高亮、**§5.6** 真实进度、**§1.6/1.7** 沙盒策略文档化与 Monaco 按需加载收紧。

@@ -10,16 +10,16 @@
 
 | 命令 | 预期 | ✓ | 执行人 | 日期 |
 |------|------|---|--------|------|
-| `pnpm run test:mvp` | 0 失败；跳过项见报告说明 | ✓ | （自动化） | 2026-08-13 |
-| 报告路径 | `test-results/mvp-acceptance-report.md` 已生成 | ✓ | （自动化） | 2026-08-13 |
+| `pnpm run test:mvp` | 0 失败；跳过项见报告说明 | ✓ | （自动化） | 2026-12-05 |
+| 报告路径 | `test-results/mvp-acceptance-report.md` 已生成 | ✓ | （自动化） | 2026-12-05 |
 
 **最近一次自动化摘要**（填写 `test:mvp` 输出或报告中的通过/失败/跳过数）：
 
 ```
-通过: 19  失败: 0  跳过: 1  平台: win32-x64
+通过: 20  失败: 0  跳过: 1  平台: win32-x64
 ```
 
-> 唯一跳过项为人工项：超大 CHM（7.4.large，未设置 `CHM_ASSISTANT_LARGE_SAMPLE`）。GBK 样例（7.1）已入库 `test/fixtures/gbk/sample.chm`，全部自动用例通过；目录滚动同步（RD-06）已由 `5.5.toc-scroll-sync` 自动验证。
+> 唯一跳过项为人工项：超大 CHM（7.4.large，未设置 `CHM_ASSISTANT_LARGE_SAMPLE`）。GBK 样例（7.1）已入库 `test/fixtures/gbk/sample.chm`：打开、目录非空、正文中文、全文搜索「的」（5 条）、页内关键词「页内查找」（`/docs/search.html`）均自动通过。目录滚动同步回报锚点 `b`。下面各表的 ☐ 仍是界面与安装包的人工项，本次没有代替勾选。
 
 ---
 

@@ -110,14 +110,22 @@ async function checkNativeGbk() {
     message: `query="${query}" hits=${hits.length}`,
   })
 
-  const pageFind = process.env.CHM_ASSISTANT_GBK_PAGE_QUERY?.trim()
-  if (pageFind && plain.ok) {
-    const hit = plain.text.includes(pageFind)
+  const bundledGbk = path.join(ROOT, 'test/fixtures/gbk/sample.chm')
+  const pageFind =
+    process.env.CHM_ASSISTANT_GBK_PAGE_QUERY?.trim() ||
+    (path.resolve(sample) === path.resolve(bundledGbk) ? '页内查找' : '')
+  if (pageFind) {
+    const pageHits = searchChmSession(opened.sessionId, pageFind, 'auto', 5)
+    const targetPath = pageHits[0]?.path
+    const page = targetPath
+      ? readChmPagePlainText(opened.sessionId, targetPath, 'auto')
+      : { ok: false as const, message: 'no hit' }
+    const hit = page.ok && page.text.includes(pageFind)
     record({
       id: '7.1.gbk.page-find',
       title: 'GBK 页内关键词（RD-08b 粗测）',
       status: hit ? 'pass' : 'warn',
-      message: pageFind,
+      message: hit ? `${pageFind} @ ${targetPath}` : pageFind,
     })
   }
 
@@ -270,48 +278,62 @@ async function checkCompileUtf8() {
   closeChmSession(verify.sessionId)
 }
 
-/** RD-06：目录滚动同步桥链路（下发锚点 → 滚动 → 回报激活锚点）。无窗口隐藏 BrowserWindow。 */
+/** RD-06：目录滚动同步桥链路（下发锚点 → 滚动 → 回报激活锚点）。 */
 async function checkTocScrollSync() {
   // iframe 与父窗口不同源（与真实 chm: 场景一致）：桥通过 postMessage 通信，iframe 自行滚动
   const iframeDoc = `<!doctype html><html><head><meta charset="utf-8">
 ${CHM_TOC_SYNC_SCRIPT}
-<style>h1{margin:0;height:40px} .sec{height:700px}</style>
-<script>
-  // 等父窗口下发锚点后自行滚动到 Section B（约 740px 处）
-  setTimeout(function () { window.scrollTo(0, 900) }, 400)
-</script>
+<style>html,body{margin:0} h1{margin:0;height:40px} .sec{height:700px}</style>
 </head><body>
 <h1 id="a">Section A</h1><div class="sec"></div>
 <h1 id="b">Section B</h1><div class="sec"></div>
 <h1 id="c">Section C</h1><div class="sec"></div>
 </body></html>`
-  const hostHtml = `<!doctype html><html><body>
-<iframe id="chm-frame" sandbox="allow-scripts allow-same-origin" src="data:text/html;charset=utf-8,${encodeURIComponent(iframeDoc)}"></iframe>
+  const hostHtml = `<!doctype html><html><body style="margin:0">
+<iframe id="chm-frame" style="width:800px;height:400px;border:0" sandbox="allow-scripts allow-same-origin" src="data:text/html;charset=utf-8,${encodeURIComponent(iframeDoc)}"></iframe>
 <script>
   window.__active = null
   addEventListener('message', (e) => {
-    if (e.data && e.data.channel === 'chm-assistant-toc-active') {
-      window.__active = e.data.anchor
-    }
-  })
-  var f = document.getElementById('chm-frame')
-  f.addEventListener('load', function () {
-    f.contentWindow.postMessage({ channel: 'chm-assistant-toc-anchors', anchorIds: ['a', 'b', 'c'] }, '*')
+    if (e.data && e.data.channel === 'chm-assistant-toc-active') window.__active = e.data.anchor
   })
 </script>
 </body></html>`
 
   let win: BrowserWindow | null = null
   try {
-    win = new BrowserWindow({ show: false, width: 800, height: 600 })
+    // show:false 时 Chromium 不算可滚动布局，scrollTo 会被夹成 0，激活锚点一直是 a。
+    win = new BrowserWindow({
+      show: true,
+      x: -3200,
+      y: -3200,
+      skipTaskbar: true,
+      width: 900,
+      height: 700,
+      webPreferences: { backgroundThrottling: false },
+    })
     await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(hostHtml)}`)
-    await delay(1200)
-    const active = await win.webContents.executeJavaScript('window.__active')
+    await delay(400)
+    const child = win.webContents.mainFrame.frames[0]
+    if (!child) {
+      throw new Error('iframe 未加载')
+    }
+    await win.webContents.executeJavaScript(`
+      document.getElementById('chm-frame').contentWindow.postMessage(
+        { channel: 'chm-assistant-toc-anchors', anchorIds: ['a', 'b', 'c'] },
+        '*',
+      )
+    `)
+    await delay(100)
+    const metrics = (await child.executeJavaScript(
+      `window.scrollTo(0, 900); ({ y: window.scrollY, h: window.innerHeight, sh: document.documentElement.scrollHeight })`,
+    )) as { y: number; h: number; sh: number }
+    await delay(400)
+    const anchor = await win.webContents.executeJavaScript('window.__active')
     record({
       id: '5.5.toc-scroll-sync',
       title: '目录滚动同步桥（RD-06）：滚动后回报激活锚点',
-      status: active === 'b' ? 'pass' : 'fail',
-      message: active ? `anchor=${active}` : '无回报',
+      status: anchor === 'b' ? 'pass' : 'fail',
+      message: `anchor=${anchor ?? '无'} scrollY=${metrics?.y} innerH=${metrics?.h} scrollH=${metrics?.sh}`,
     })
   } catch (e) {
     record({
