@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
 import type { CompileLogLine } from '../src/shared/project'
-import type { AppMenuAction, ElectronApi } from '../src/shared/electron'
+import type { AppMenuAction, AppUpdateStatus, ElectronApi } from '../src/shared/electron'
 
 const electronApi: ElectronApi = {
   getAppMetadata: () => ipcRenderer.invoke('app:get-metadata'),
@@ -108,6 +108,16 @@ const electronApi: ElectronApi = {
   readChmPagePlainText: (sessionId, internalPath) =>
     ipcRenderer.invoke('chm:plain-text', { sessionId, internalPath }),
   openNoticesFile: () => ipcRenderer.invoke('app:open-notices'),
+  getUpdateStatus: () => ipcRenderer.invoke('update:get-status'),
+  checkForUpdates: () => ipcRenderer.invoke('update:check'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  onUpdateStatus: (handler: (status: AppUpdateStatus) => void) => {
+    const listener = (_event: unknown, status: AppUpdateStatus) => handler(status)
+    ipcRenderer.on('update:status', listener)
+    return () => {
+      ipcRenderer.removeListener('update:status', listener)
+    }
+  },
 }
 
 contextBridge.exposeInMainWorld('electronAPI', electronApi)

@@ -81,6 +81,28 @@ for (const name of fs.readdirSync(releaseDir)) {
   console.log(`[ci-package] stage ${destName}`)
 }
 
+const ymlNames = fs
+  .readdirSync(releaseDir)
+  .filter((name) => /^latest.*\.yml$/.test(name) && fs.statSync(path.join(releaseDir, name)).isFile())
+if (ymlNames.length !== 1) {
+  console.error(
+    `[ci-package] 期望 1 个 latest*.yml，实际 ${ymlNames.length}: ${ymlNames.join(', ') || '(空)'}`,
+  )
+  process.exit(1)
+}
+const ymlDest = path.join(stagedDir, `update-info-${platform}-${arch}.yml`)
+fs.copyFileSync(path.join(releaseDir, ymlNames[0]), ymlDest)
+console.log(`[ci-package] stage update-info-${platform}-${arch}.yml <= ${ymlNames[0]}`)
+
+for (const name of fs.readdirSync(releaseDir)) {
+  if (!name.endsWith('.blockmap')) continue
+  const full = path.join(releaseDir, name)
+  if (!fs.statSync(full).isFile()) continue
+  const destName = name.replace(/ /g, '-')
+  fs.copyFileSync(full, path.join(stagedDir, destName))
+  console.log(`[ci-package] stage ${destName}`)
+}
+
 const expected = 2
 if (staged.length !== expected) {
   console.error(

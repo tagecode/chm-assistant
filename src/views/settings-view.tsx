@@ -12,7 +12,7 @@ import {
   RECENT_MAX_COUNT_MAX,
   RECENT_MAX_COUNT_MIN,
 } from '@/shared/recent'
-import type { CompilerStatus, LocaleMode, ThemeMode } from '@/shared/electron'
+import type { AppUpdateStatus, CompilerStatus, LocaleMode, ThemeMode } from '@/shared/electron'
 
 interface SettingsViewProps {
   theme: ThemeMode
@@ -57,6 +57,7 @@ export function SettingsView({
 }: SettingsViewProps) {
   const { t } = useI18n()
   const [compilerStatus, setCompilerStatus] = useState<CompilerStatus | null>(null)
+  const [updateStatus, setUpdateStatus] = useState<AppUpdateStatus | null>(null)
   const [compileTempError, setCompileTempError] = useState<MessageKey | null>(null)
   const [recentMaxDraft, setRecentMaxDraft] = useState(String(recentMaxCount))
 
@@ -81,6 +82,22 @@ export function SettingsView({
   useEffect(() => {
     setRecentMaxDraft(String(recentMaxCount))
   }, [recentMaxCount])
+
+  useEffect(() => {
+    const api = window.electronAPI
+    if (!api) return
+    let cancelled = false
+    void api.getUpdateStatus().then((next) => {
+      if (!cancelled) setUpdateStatus(next)
+    })
+    const unsubscribe = api.onUpdateStatus((next) => {
+      if (!cancelled) setUpdateStatus(next)
+    })
+    return () => {
+      cancelled = true
+      unsubscribe()
+    }
+  }, [])
 
   function handleTheme(next: ThemeMode) {
     void onThemeChange(next)
@@ -115,6 +132,34 @@ export function SettingsView({
     }
     setCompileTempError(null)
     onCompileTempDirChange(result.path)
+  }
+
+  function updateStatusText(): string {
+    if (!window.electronAPI) return t('settings.update.dev')
+    switch (updateStatus?.phase) {
+      case 'dev':
+        return t('settings.update.dev')
+      case 'portable':
+        return t('settings.update.portable')
+      case 'checking':
+        return t('settings.update.checking')
+      case 'current':
+        return updateStatus.version
+          ? `${t('settings.update.current')} ${updateStatus.version}`
+          : t('settings.update.current')
+      case 'downloading':
+        return `${t('settings.update.downloading')} ${updateStatus.version ?? ''} ${updateStatus.percent ?? 0}%`
+      case 'ready':
+        return updateStatus.version
+          ? `${t('settings.update.ready')} ${updateStatus.version}`
+          : t('settings.update.ready')
+      case 'error':
+        return updateStatus.message
+          ? `${t('settings.update.error')}：${updateStatus.message}`
+          : t('settings.update.error')
+      default:
+        return t('settings.update.idle')
+    }
   }
 
   return (
@@ -333,6 +378,36 @@ export function SettingsView({
           >
             {t('settings.compileTemp.clear')}
           </Button>
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-medium text-muted-foreground">{t('settings.update')}</h2>
+        <p className="text-xs text-muted-foreground">{t('settings.update.hint')}</p>
+        <p className="text-sm">{updateStatusText()}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={
+              updateStatus?.phase === 'checking' || updateStatus?.phase === 'downloading'
+            }
+            onClick={() => {
+              void window.electronAPI?.checkForUpdates().then(setUpdateStatus)
+            }}
+          >
+            {t('settings.update.check')}
+          </Button>
+          {updateStatus?.phase === 'ready' ? (
+            <Button
+              size="sm"
+              onClick={() => {
+                void window.electronAPI?.installUpdate()
+              }}
+            >
+              {t('settings.update.restart')}
+            </Button>
+          ) : null}
         </div>
       </section>
     </div>

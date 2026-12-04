@@ -39,6 +39,7 @@
     "test:chm-compile-paths": "node scripts/tests/chm-compile-paths.mjs",
     "test:ci-chmcmd-path": "node scripts/tests/ci-install-chmcmd-path.mjs",
     "test:resolve-win-release-asset": "node scripts/tests/resolve-win-release-asset.mjs",
+    "test:merge-update-info": "node scripts/tests/merge-update-info.mjs",
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
     "test:e2e": "playwright test",
@@ -50,6 +51,7 @@
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
     "electron-store": "^11.0.2",
+    "electron-updater": "^6.8.11",
     "iconv-lite": "^0.6.3",
     "markdown-it": "^14.1.1",
     "monaco-editor": "^0.55.1",
@@ -96,6 +98,11 @@
     "directories": {
       "output": "release",
       "buildResources": "build"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "tagecode",
+      "repo": "chm-assistant"
     },
     "asar": true,
     "files": [

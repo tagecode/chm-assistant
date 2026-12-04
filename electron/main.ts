@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { app, BrowserWindow, dialog, ipcMain, protocol, shell } from 'electron'
 import Store from 'electron-store'
 
+import { registerAppUpdate } from './app-update'
 import { registerChmProtocol } from './chm-protocol'
 import {
   closeChmSession,
@@ -575,6 +576,7 @@ function registerIpcHandlers() {
 app.whenReady().then(() => {
   registerChmProtocol(() => settingsStore.get('readerEncoding'))
   registerIpcHandlers()
+  registerAppUpdate(() => mainWindow)
   refreshApplicationMenu()
   createMainWindow()
 

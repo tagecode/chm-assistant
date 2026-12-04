@@ -22,6 +22,23 @@ export interface RecentEntry {
   openedAt: number
 }
 
+export type AppUpdatePhase =
+  | 'idle'
+  | 'dev'
+  | 'portable'
+  | 'checking'
+  | 'current'
+  | 'downloading'
+  | 'ready'
+  | 'error'
+
+export interface AppUpdateStatus {
+  phase: AppUpdatePhase
+  version?: string
+  percent?: number
+  message?: string
+}
+
 export interface AppMetadata {
   name: string
   version: string
@@ -264,4 +281,8 @@ export interface ElectronApi {
     internalPath: string,
   ) => Promise<{ ok: true; text: string } | { ok: false; message: string }>
   openNoticesFile: () => Promise<{ ok: true; path: string } | { ok: false; message: string }>
+  getUpdateStatus: () => Promise<AppUpdateStatus>
+  checkForUpdates: () => Promise<AppUpdateStatus>
+  installUpdate: () => Promise<AppUpdateStatus>
+  onUpdateStatus: (handler: (status: AppUpdateStatus) => void) => () => void
 }
