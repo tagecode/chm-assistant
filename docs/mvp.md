@@ -152,7 +152,7 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 | 属性 | 内容 |
 |------|------|
 | 最近评估 | 2026-12-05 |
-| 评估依据 | 仓库实现 + `pnpm run test:mvp`（28 通过 / 0 失败 / 1 跳过，跳过为超大 CHM 人工项；2026-12-05 复核修复见 §11.11、§11.12、§11.13） |
+| 评估依据 | 仓库实现 + `pnpm run test:mvp`（30 通过 / 0 失败 / 1 跳过，跳过为超大 CHM 人工项；2026-12-05 复核修复见 §11.11～§11.15） |
 | 范围 | §1～§7（不含 §8 Post-MVP） |
 
 ### 11.1 状态图例
@@ -177,12 +177,12 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 | §4 CHM 阅读器 | 8 | 8 | 0 | 0 | 0 | ~100% |
 | §5 搜索与会话 | 7 | 7 | 0 | 0 | 0 | ~100% |
 | §6 Markdown 创作 | 12 | 12 | 0 | 0 | 0 | ~100% |
-| §7 测试与验收 | 5 | 2 | 2 | 0 | 1 | 自动化 28/0/1 通过；人工签核待完成 |
+| §7 测试与验收 | 5 | 2 | 2 | 0 | 1 | 自动化 30/0/1 通过；人工签核待完成 |
 | **合计（§1～§7）** | **51** | **44** | **6** | **0** | **1** | **按条目自评约 87%；⚠️ 与 🟡 过半折算约 88%。2026-12-05 已修 4 个 P0（§11.11）、完成 P1/P2 共 6 项（§11.12）并收尾 3 个缺口（§11.13），剩余缺口集中在 §7 人工签核与 mac/linux 安装包验证** |
 
 **里程碑粗估**：M1 阅读 ~100% · M2 搜索/会话 ~100%（5.6 真实进度已补） · M3 创作/编译 ~100%。
 
-**发布建议**：主链路可演示；`test:mvp` 28/0/1 通过（2026-12-05，win32-x64；GBK 打开/目录/正文/全文搜索/页内关键词、目录滚动同步、编译中文闭环均自动通过）。2026-12-05 已修复 4 个 P0（§11.11）、完成 P1/P2 共 6 项（§11.12）、收尾 3 个缺口（§11.13），并产出可启动的 v0.2.0 安装包。请按 [mvp-acceptance-signoff.md](./mvp-acceptance-signoff.md) 完成 §7 人工签核后再标「MVP 可发布」。
+**发布建议**：主链路可演示；`test:mvp` 30/0/1 通过（2026-12-05，win32-x64；GBK 打开/目录/正文/全文搜索/页内关键词、目录滚动同步、编译中文闭环均自动通过）。2026-12-05 已修复 4 个 P0（§11.11）、完成 P1/P2 共 6 项（§11.12）、收尾 3 个缺口（§11.13）、IPC 白名单（§11.14）、纯 ASCII 解码修复（§11.15），并产出可启动的 v0.2.0 安装包。请按 [mvp-acceptance-signoff.md](./mvp-acceptance-signoff.md) 完成 §7 人工签核后再标「MVP 可发布」。
 
 ### 11.3 §1 工程与架构
 
@@ -226,7 +226,7 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 | 4.2 | ✅ | | `.hhc` / `.hhk`；导航与正文同解码链 |
 | 4.3 | ✅ | | 前进/后退、面包屑 |
 | 4.4 | ✅ | | 沙盒 iframe + `chm://` |
-| 4.5 | ✅ | | charset + 启发式 + 设置覆盖；正文与 `.hhc/.hhk` 导航共用同一套解码（UTF-16 → 显式 meta → 多候选打分，含 UTF-8 合法性加分与乱码惩罚）；支持按文件记忆编码（会话覆盖 → 按文件 → 全局默认），阅读器工具栏可切换并即时刷新正文 |
+| 4.5 | ✅ | | charset + 启发式 + 设置覆盖；正文与 `.hhc/.hhk` 导航共用同一套解码（UTF-16 → 显式 meta → 多候选打分，含 UTF-8 合法性加分与乱码惩罚）；纯 ASCII 页与 `Windows-1252` 页不会被误判为 UTF-16（§11.15）；支持按文件记忆编码（会话覆盖 → 按文件 → 全局默认），阅读器工具栏可切换并即时刷新正文 |
 | 4.6 | ✅ | | 工具栏「复制」：优先选区，否则经 RD-08 解码链取页面纯文本 |
 | 4.7 | ✅ | | 缩放 25%～500%、宽度模式、会话持久化 |
 | 4.8 | ✅ | | 主题与阅读样式、IF-01 联动 |
@@ -272,7 +272,7 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 
 ### 11.10 建议优先补齐（发版前）
 
-1. **§7 人工签核**：`test:mvp` 已于 2026-12-05 在 win32-x64 上 28/0/1 通过（跳过为超大 CHM 人工项）。自动化基线已写入 [mvp-acceptance-signoff.md](./mvp-acceptance-signoff.md)，7.1～7.5 的界面与安装包勾选仍待人工完成。
+1. **§7 人工签核**：`test:mvp` 已于 2026-12-05 在 win32-x64 上 30/0/1 通过（跳过为超大 CHM 人工项）。自动化基线已写入 [mvp-acceptance-signoff.md](./mvp-acceptance-signoff.md)，7.1～7.5 的界面与安装包勾选仍待人工完成。
 2. **超大样例（7.4.large）**：设置 `CHM_ASSISTANT_LARGE_SAMPLE` 解锁最后一项自动用例。
 3. **§7.5**：mac / linux 安装包构建后人工安装验证（win-x64 NSIS 已通过自动检测）。
 4. （可选）**§1.5 进一步收紧**：IPC 入参白名单/长度上限（当前已做越界与 sender 校验，错误信息已脱敏）。
@@ -316,6 +316,27 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 | §6.2 `.hhc` 同步 | 文档口径写成「拖拽后不写 `.hhc`」 | 明确 `.hhc/.hhk` 为编译中间产物：拖拽立即写 `.chmproj`，编译按内存中最新树生成导航；新增回归用例证明拖拽后的顺序进入 `toc.hhc` | `tests/unit/compile.test.ts`「reflects toc reordering (drag)」 |
 
 **收尾后仍待处理**：仅 §7 人工签核（含 mac/linux 安装包人工验证）与 §7.4 超大样例（需 `CHM_ASSISTANT_LARGE_SAMPLE`）。
+
+### 11.14 2026-12-05 IPC 入参白名单加固
+
+在 §11.13 之后按用户要求补「可选」的 IPC 边界校验，`test:mvp` 由 28 项升至 **29 通过 / 0 失败 / 1 跳过**（新增 1 项静态检查）：
+
+| 项 | 问题 | 修复 | 验证 |
+|----|------|------|------|
+| IPC 入参 | 渲染进程一旦被注入（恶意 CHM 页面等），可向主进程发送任意形状/超长负载，或用工整的字符串探测本机文件 | 新增 `electron/ipc-validate.ts`：`IPC_LIMITS` 统一长度上限 + `isAbsoluteFilePath`/`isSafeRelativePath`/`isChmInternalPath`/`isSessionId`/`isSafeExternalUrl`/`isValidProjectConfig`/`isValidToc`/`isValidMovePlacement`/`isValidWorkspaceSession` 等白名单校验；`main.ts` 每个 `ipcMain.handle` 前置校验（`project:*` 统一走 `hasProjectRoot` + `isValidProjectConfig`），非法负载直接返回错误码或空结果，不进入业务层 | `tests/unit/ipc-validate.test.ts`（9 组用例）+ `static.ipc.validation` |
+| 设置文件损坏 | `chm-assistant.json` 被写坏（非法 JSON）时 `electron-store` 构造抛错，主进程启动即失败 | `createSettingsStore()` 捕获构造异常，把损坏文件改名为 `*.corrupt-<时间戳>` 保留现场后用默认值重建 | 代码路径 + 手工破坏 `settings.json` 启动验证 |
+
+**加固后仍待处理**：仅 §7 人工签核（含 mac/linux 安装包人工验证）与 §7.4 超大样例（需 `CHM_ASSISTANT_LARGE_SAMPLE`）。
+
+### 11.15 2026-12-05 纯 ASCII / Windows-1252 页面乱码修复
+
+用户实测 `C:\Program Files\7-Zip\7-zip.chm`（“自动”编码）整页乱码，`test:mvp` 由 29 项升至 **30 通过 / 0 失败 / 1 跳过**（新增 1 项静态检查）：
+
+| 项 | 问题 | 修复 | 验证 |
+|----|------|------|------|
+| 自动编码误判 | 该 CHM 的页面是纯 ASCII，却声明 `charset=Windows-1252`。旧打分只按「汉字数」择优：ASCII 字节按 UTF-16LE 两两组合会产出大量汉字而拿到最高分，且 `encodingCandidates` 对任何偶数长度都把 UTF-16LE 列入候选，于是整页按 UTF-16LE 解码 | `electron/chm-text.ts`：新增 `isPureAscii` 短路（纯 ASCII 直接按 ASCII 返回）；UTF-16LE 候选仅在 `looksLikeUtf16Le`（BOM 或 ASCII+NUL 交错）为真时参与；打分增加控制字符惩罚；meta 声明 `windows-1252/iso-8859-1/latin1` 时改用 cp1252 解码 | `tests/unit/chm-decode.test.ts`「keeps ASCII pages declared as Windows-1252 intact (7-zip.chm regression)」「decodes non-ASCII Windows-1252 text per its meta charset」+ `static.decode.ascii-safe`；打包应用内打开 7-zip.chm 人工复核 |
+
+**修复后仍待处理**：仅 §7 人工签核（含 mac/linux 安装包人工验证）与 §7.4 超大样例（需 `CHM_ASSISTANT_LARGE_SAMPLE`）。
 
 
 ---

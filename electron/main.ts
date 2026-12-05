@@ -9,6 +9,21 @@ import Store from 'electron-store'
 import { registerAppUpdate } from './app-update'
 import { registerChmProtocol } from './chm-protocol'
 import {
+  IPC_LIMITS,
+  isAbsoluteFilePath,
+  isBoundedString,
+  isChmInternalPath,
+  isLocaleMode,
+  isSafeExternalUrl,
+  isSafeRelativePath,
+  isSessionId,
+  isThemeMode,
+  isValidMovePlacement,
+  isValidProjectConfig,
+  isValidSourcePaths,
+  isValidWorkspaceSession,
+} from './ipc-validate'
+import {
   closeChmSession,
   closeAllChmSessions,
   getSessionRecord,
@@ -86,10 +101,26 @@ protocol.registerSchemesAsPrivileged([
   },
 ])
 
-const settingsStore = new Store<PersistedState>({
-  name: 'chm-assistant',
-  defaults: storeDefaults,
-})
+/**
+ * 创建设置存储；配置文件损坏（非法 JSON 等）时不再让主进程崩溃：
+ * 把损坏文件改名为 *.corrupt-<时间戳> 保留现场，再用默认值重建。
+ */
+function createSettingsStore(): Store<PersistedState> {
+  try {
+    return new Store<PersistedState>({ name: 'chm-assistant', defaults: storeDefaults })
+  } catch (error) {
+    const file = path.join(app.getPath('userData'), 'chm-assistant.json')
+    console.error('[settings] 配置文件损坏，已重置:', error)
+    try {
+      fs.renameSync(file, `${file}.corrupt-${Date.now()}`)
+    } catch {
+      /* 文件不存在或无法改名时忽略 */
+    }
+    return new Store<PersistedState>({ name: 'chm-assistant', defaults: storeDefaults })
+  }
+}
+
+const settingsStore = createSettingsStore()
 
 let mainWindow: BrowserWindow | null = null
 const chmSearchAbortBySession = new Map<string, AbortController>()
@@ -197,6 +228,12 @@ function registerIpcHandlers() {
       )(event, ...args)
     })) as typeof ipcMain.handle
 
+  /** 所有 project:* 负载的公共前缀：必须是带绝对 rootPath 的对象。 */
+  const hasProjectRoot = (payload: unknown): payload is { rootPath: string } =>
+    typeof payload === 'object' &&
+    payload !== null &&
+    isAbsoluteFilePath((payload as { rootPath?: unknown }).rootPath)
+
   registerHandler('app:get-metadata', () => ({
     name: app.getName(),
     version: app.getVersion(),
@@ -217,27 +254,42 @@ function registerIpcHandlers() {
   }))
 
   registerHandler('settings:set-theme', (_event, theme: ThemeMode) => {
+    if (!isThemeMode(theme)) {
+      return settingsStore.get('theme')
+    }
     settingsStore.set('theme', theme)
     return theme
   })
 
   registerHandler('settings:set-locale', (_event, locale: LocaleMode) => {
+    if (!isLocaleMode(locale)) {
+      return settingsStore.get('locale')
+    }
     settingsStore.set('locale', locale)
     refreshApplicationMenu()
     return locale
   })
 
   registerHandler('settings:set-reader-encoding', (_event, encoding: string) => {
+    if (!isChmEncodingPref(encoding)) {
+      return settingsStore.get('readerEncoding')
+    }
     settingsStore.set('readerEncoding', encoding)
     return encoding
   })
 
   registerHandler('settings:set-chm-compiler-path', (_event, compilerPath: string) => {
+    if (!isBoundedString(compilerPath, IPC_LIMITS.path)) {
+      return settingsStore.get('chmCompilerPath') ?? ''
+    }
     settingsStore.set('chmCompilerPath', compilerPath)
     return compilerPath
   })
 
   registerHandler('settings:set-compile-temp-dir', (_event, dir: string) => {
+    if (!isBoundedString(dir, IPC_LIMITS.path)) {
+      return { ok: false as const, message: '参数无效' }
+    }
     const validated = validateCompileTempDir(dir)
     if (!validated.ok) {
       return validated
@@ -247,6 +299,9 @@ function registerIpcHandlers() {
   })
 
   registerHandler('settings:set-recent-max-count', (_event, count: number) => {
+    if (typeof count !== 'number' || !Number.isFinite(count)) {
+      return getRecentMaxCount()
+    }
     const next = clampRecentMaxCount(count)
     settingsStore.set('recentMaxCount', next)
     trimRecentList(next)
@@ -258,6 +313,9 @@ function registerIpcHandlers() {
   )
 
   registerHandler('shell:open-external', (_event, url: string) => {
+    if (!isSafeExternalUrl(url)) {
+      return
+    }
     void shell.openExternal(url)
   })
 
@@ -327,6 +385,9 @@ function registerIpcHandlers() {
   registerHandler('workspace:get', () => settingsStore.get('workspace'))
 
   registerHandler('workspace:set', (_event, session: WorkspaceSession | null) => {
+    if (!isValidWorkspaceSession(session)) {
+      return
+    }
     settingsStore.set('workspace', session)
   })
 
@@ -366,6 +427,14 @@ function registerIpcHandlers() {
   registerHandler(
     'project:create',
     (_event, payload: { rootPath: string; title: string }) => {
+      if (
+        typeof payload !== 'object' ||
+        payload === null ||
+        !isAbsoluteFilePath(payload.rootPath) ||
+        !isBoundedString(payload.title, IPC_LIMITS.title, 1)
+      ) {
+        return { ok: false as const, message: '参数无效' }
+      }
       const result = createProjectInDirectory(payload.rootPath, payload.title)
       if (!result.ok) {
         return result
@@ -375,6 +444,13 @@ function registerIpcHandlers() {
   )
 
   registerHandler('chm:open-session', async (event, filePath: string) => {
+    if (!isAbsoluteFilePath(filePath)) {
+      return {
+        ok: false as const,
+        path: typeof filePath === 'string' ? filePath : '',
+        code: 'FS_INVALID' as const,
+      }
+    }
     const sender = event.sender
     return openChmSession(filePath, resolveFileEncoding(filePath), {
       onPhase: (phase) => {
@@ -386,6 +462,9 @@ function registerIpcHandlers() {
   })
 
   registerHandler('chm:close-session', (_event, sessionId: string) => {
+    if (!isSessionId(sessionId)) {
+      return
+    }
     chmSearchAbortBySession.get(sessionId)?.abort()
     chmSearchAbortBySession.delete(sessionId)
     sessionEncodingOverride.delete(sessionId)
@@ -393,13 +472,18 @@ function registerIpcHandlers() {
   })
 
   registerHandler('chm:get-session-encoding', (_event, sessionId: string) =>
-    resolveSessionEncoding(sessionId),
+    isSessionId(sessionId) ? resolveSessionEncoding(sessionId) : 'auto',
   )
 
   registerHandler(
     'chm:set-session-encoding',
     (_event, payload: { sessionId: string; encoding: string }) => {
-      if (!isChmEncodingPref(payload.encoding)) {
+      if (
+        typeof payload !== 'object' ||
+        payload === null ||
+        !isSessionId(payload.sessionId) ||
+        !isChmEncodingPref(payload.encoding)
+      ) {
         return { ok: false as const, message: 'unsupported encoding' }
       }
       const record = getSessionRecord(payload.sessionId)
@@ -422,6 +506,9 @@ function registerIpcHandlers() {
   )
 
   registerHandler('chm:search', async (event, sessionId: string, query: string) => {
+    if (!isSessionId(sessionId) || !isBoundedString(query, IPC_LIMITS.query, 1)) {
+      return []
+    }
     chmSearchAbortBySession.get(sessionId)?.abort()
     const ac = new AbortController()
     chmSearchAbortBySession.set(sessionId, ac)
@@ -444,12 +531,21 @@ function registerIpcHandlers() {
 
   registerHandler(
     'chm:plain-text',
-    (_event, payload: { sessionId: string; internalPath: string }) =>
-      readChmPagePlainText(
+    (_event, payload: { sessionId: string; internalPath: string }) => {
+      if (
+        typeof payload !== 'object' ||
+        payload === null ||
+        !isSessionId(payload.sessionId) ||
+        !isChmInternalPath(payload.internalPath)
+      ) {
+        return ''
+      }
+      return readChmPagePlainText(
         payload.sessionId,
         payload.internalPath,
         resolveSessionEncoding(payload.sessionId),
-      ),
+      )
+    },
   )
 
   registerHandler('app:open-notices', async () => {
@@ -471,24 +567,44 @@ function registerIpcHandlers() {
     return { ok: true as const, path: noticesPath }
   })
 
-  registerHandler('project:load', (_event, rootPath: string) => loadProject(rootPath))
+  registerHandler('project:load', (_event, rootPath: string) =>
+    isAbsoluteFilePath(rootPath)
+      ? loadProject(rootPath)
+      : { ok: false as const, code: 'INVALID' as const, message: '参数无效' },
+  )
 
   registerHandler(
     'project:save-config',
-    (_event, payload: { rootPath: string; config: ChmProjectConfig }) =>
-      saveProject(payload.rootPath, payload.config),
+    (_event, payload: { rootPath: string; config: ChmProjectConfig }) => {
+      if (!hasProjectRoot(payload) || !isValidProjectConfig(payload.config)) {
+        return { ok: false as const, message: '参数无效' }
+      }
+      return saveProject(payload.rootPath, payload.config)
+    },
   )
 
   registerHandler(
     'project:read-md',
-    (_event, payload: { rootPath: string; mdPath: string }) =>
-      readProjectMarkdown(payload.rootPath, payload.mdPath),
+    (_event, payload: { rootPath: string; mdPath: string }) => {
+      if (!hasProjectRoot(payload) || !isSafeRelativePath(payload.mdPath)) {
+        return { ok: false as const, message: '参数无效' }
+      }
+      return readProjectMarkdown(payload.rootPath, payload.mdPath)
+    },
   )
 
   registerHandler(
     'project:write-md',
-    (_event, payload: { rootPath: string; mdPath: string; content: string }) =>
-      writeProjectMarkdown(payload.rootPath, payload.mdPath, payload.content),
+    (_event, payload: { rootPath: string; mdPath: string; content: string }) => {
+      if (
+        !hasProjectRoot(payload) ||
+        !isSafeRelativePath(payload.mdPath) ||
+        !isBoundedString(payload.content, IPC_LIMITS.content)
+      ) {
+        return { ok: false as const, message: '参数无效' }
+      }
+      return writeProjectMarkdown(payload.rootPath, payload.mdPath, payload.content)
+    },
   )
 
   registerHandler(
@@ -502,14 +618,25 @@ function registerIpcHandlers() {
         mdPath?: string
         contextNodeId?: string | null
       },
-    ) =>
-      createMarkdownPage(
+    ) => {
+      if (
+        !hasProjectRoot(payload) ||
+        !isValidProjectConfig(payload.config) ||
+        !isBoundedString(payload.title, IPC_LIMITS.title, 1) ||
+        (payload.mdPath !== undefined && !isSafeRelativePath(payload.mdPath)) ||
+        (payload.contextNodeId != null &&
+          !isBoundedString(payload.contextNodeId, IPC_LIMITS.id))
+      ) {
+        return { ok: false as const, message: '参数无效' }
+      }
+      return createMarkdownPage(
         payload.rootPath,
         payload.config,
         payload.title,
         payload.mdPath,
         payload.contextNodeId,
-      ),
+      )
+    },
   )
 
   registerHandler(
@@ -522,18 +649,31 @@ function registerIpcHandlers() {
         folderName: string
         contextNodeId?: string | null
       },
-    ) =>
-      createProjectFolder(
+    ) => {
+      if (
+        !hasProjectRoot(payload) ||
+        !isValidProjectConfig(payload.config) ||
+        !isBoundedString(payload.folderName, IPC_LIMITS.title, 1) ||
+        (payload.contextNodeId != null &&
+          !isBoundedString(payload.contextNodeId, IPC_LIMITS.id))
+      ) {
+        return { ok: false as const, message: '参数无效' }
+      }
+      return createProjectFolder(
         payload.rootPath,
         payload.config,
         payload.folderName,
         payload.contextNodeId,
-      ),
+      )
+    },
   )
 
   registerHandler(
     'project:refresh-toc',
     (_event, payload: { rootPath: string; config: ChmProjectConfig }) => {
+      if (!hasProjectRoot(payload) || !isValidProjectConfig(payload.config)) {
+        return { ok: false as const, message: '参数无效' }
+      }
       const next = refreshProjectToc(payload.rootPath, payload.config)
       return { ok: true as const, config: next }
     },
@@ -551,15 +691,27 @@ function registerIpcHandlers() {
         mdPath?: string
         dirName?: string
       },
-    ) =>
-      renameProjectTocNode(
+    ) => {
+      if (
+        !hasProjectRoot(payload) ||
+        !isValidProjectConfig(payload.config) ||
+        !isBoundedString(payload.nodeId, IPC_LIMITS.id, 1) ||
+        !isBoundedString(payload.title, IPC_LIMITS.title, 1) ||
+        (payload.mdPath !== undefined && !isSafeRelativePath(payload.mdPath)) ||
+        (payload.dirName !== undefined &&
+          !isBoundedString(payload.dirName, IPC_LIMITS.title, 1))
+      ) {
+        return { ok: false as const, message: '参数无效' }
+      }
+      return renameProjectTocNode(
         payload.rootPath,
         payload.config,
         payload.nodeId,
         payload.title,
         payload.mdPath,
         payload.dirName,
-      ),
+      )
+    },
   )
 
   registerHandler(
@@ -567,7 +719,16 @@ function registerIpcHandlers() {
     (
       _event,
       payload: { rootPath: string; config: ChmProjectConfig; nodeId: string },
-    ) => deleteProjectTocNode(payload.rootPath, payload.config, payload.nodeId),
+    ) => {
+      if (
+        !hasProjectRoot(payload) ||
+        !isValidProjectConfig(payload.config) ||
+        !isBoundedString(payload.nodeId, IPC_LIMITS.id, 1)
+      ) {
+        return { ok: false as const, message: '参数无效' }
+      }
+      return deleteProjectTocNode(payload.rootPath, payload.config, payload.nodeId)
+    },
   )
 
   registerHandler(
@@ -580,18 +741,30 @@ function registerIpcHandlers() {
         nodeId: string
         placement: TocMovePlacement
       },
-    ) =>
-      moveProjectTocNode(
+    ) => {
+      if (
+        !hasProjectRoot(payload) ||
+        !isValidProjectConfig(payload.config) ||
+        !isBoundedString(payload.nodeId, IPC_LIMITS.id, 1) ||
+        !isValidMovePlacement(payload.placement)
+      ) {
+        return { ok: false as const, message: '参数无效' }
+      }
+      return moveProjectTocNode(
         payload.rootPath,
         payload.config,
         payload.nodeId,
         payload.placement,
-      ),
+      )
+    },
   )
 
   registerHandler(
     'project:compile',
     async (event, payload: { rootPath: string; config: ChmProjectConfig }) => {
+      if (!hasProjectRoot(payload) || !isValidProjectConfig(payload.config)) {
+        return { ok: false as const, error: '参数无效', logs: [] }
+      }
       const sender = event.sender
       const chmPath = resolveProjectChmOutputPath(payload.rootPath, payload.config)
       for (const win of BrowserWindow.getAllWindows()) {
@@ -619,7 +792,16 @@ function registerIpcHandlers() {
     (
       _event,
       payload: { rootPath: string; mdPath: string; content: string },
-    ) => buildMarkdownPreviewHtml(payload.rootPath, payload.mdPath, payload.content),
+    ) => {
+      if (
+        !hasProjectRoot(payload) ||
+        !isSafeRelativePath(payload.mdPath) ||
+        !isBoundedString(payload.content, IPC_LIMITS.content)
+      ) {
+        return { ok: false as const, message: '参数无效' }
+      }
+      return buildMarkdownPreviewHtml(payload.rootPath, payload.mdPath, payload.content)
+    },
   )
 
   registerHandler(
@@ -627,13 +809,26 @@ function registerIpcHandlers() {
     (
       _event,
       payload: { rootPath: string; config: ChmProjectConfig; sourcePaths: string[] },
-    ) => importProjectResources(payload.rootPath, payload.config, payload.sourcePaths),
+    ) => {
+      if (
+        !hasProjectRoot(payload) ||
+        !isValidProjectConfig(payload.config) ||
+        !isValidSourcePaths(payload.sourcePaths)
+      ) {
+        return { ok: false as const, message: '参数无效' }
+      }
+      return importProjectResources(payload.rootPath, payload.config, payload.sourcePaths)
+    },
   )
 
   registerHandler(
     'project:list-assets',
-    (_event, payload: { rootPath: string; config: ChmProjectConfig }) =>
-      listAssets(payload.rootPath, payload.config),
+    (_event, payload: { rootPath: string; config: ChmProjectConfig }) => {
+      if (!hasProjectRoot(payload) || !isValidProjectConfig(payload.config)) {
+        return []
+      }
+      return listAssets(payload.rootPath, payload.config)
+    },
   )
 
   registerHandler('dialog:import-resources', async (event) => {

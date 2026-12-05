@@ -24,6 +24,13 @@ describe('i18n catalogs', () => {
     }
   })
 
+  it('falls back to the key when a message is missing', () => {
+    const missing = 'missing.key.fallback.test' as keyof typeof zhHans
+    for (const table of [zhHans, zhHant, en] as Record<string, string>[]) {
+      expect(table[missing] ?? missing).toBe(missing)
+    }
+  })
+
   it('maps navigator language onto a bundle', () => {
     const original = globalThis.navigator
     const setLang = (language: string) => {

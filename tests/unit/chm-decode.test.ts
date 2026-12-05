@@ -58,6 +58,39 @@ describe('CHM text decoding', () => {
     expect(decodeChmNavText(html, 'auto')).toContain('帮助文档')
   })
 
+  it('keeps ASCII pages declared as Windows-1252 intact (7-zip.chm regression)', () => {
+    // 取自 C:\Program Files\7-Zip\7-zip.chm 的页面：纯 ASCII，meta 声明 Windows-1252。
+    // 旧逻辑会把 ASCII 字节对按 UTF-16LE 解释成大量汉字，导致整页乱码。
+    const html = Buffer.from(
+      [
+        '<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">',
+        '<HTML><HEAD><META http-equiv="Content-Type" content="text/html; charset=Windows-1252">',
+        '<TITLE>x (Extract with full paths) command</TITLE></HEAD>',
+        '<BODY><H1>x (Extract with full paths) command</H1>',
+        '<P>Extracts files from an archive with their full paths.</P></BODY></HTML>',
+      ].join('\r\n'),
+      'latin1',
+    )
+    for (const decoded of [
+      decodeChmText(html, 'auto', true),
+      decodeChmNavText(html, 'auto'),
+    ]) {
+      expect(decoded).toContain('Extract with full paths')
+      expect(decoded).toContain('command')
+      // 不应出现任何非 ASCII 字符（尤其是汉字）
+      expect(/[^\u0000-\u007f]/.test(decoded)).toBe(false)
+    }
+  })
+
+  it('decodes non-ASCII Windows-1252 text per its meta charset', () => {
+    const html = Buffer.concat([
+      Buffer.from('<html><head><meta charset="windows-1252"></head><body>Caf', 'latin1'),
+      Buffer.from([0xe9]),
+      Buffer.from('</body></html>', 'latin1'),
+    ])
+    expect(decodeChmText(html, 'auto', true)).toContain('Café')
+  })
+
   it('decodes UTF-16 LE navigation written by hhc.exe', () => {
     const text = '<UL><LI>目录</LI></UL>'
     const buf = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, 'utf16le')])

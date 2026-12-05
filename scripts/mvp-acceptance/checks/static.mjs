@@ -251,6 +251,39 @@ export function runStaticChecks() {
       : '创作视图需先占位，用户点击后再挂载编辑器',
   })
 
+  const ipcValidateSource = fs.readFileSync(
+    path.join(ROOT, 'electron/ipc-validate.ts'),
+    'utf8',
+  )
+  const ipcValidation =
+    ipcValidateSource.includes('export const IPC_LIMITS') &&
+    ipcValidateSource.includes('export function isAbsoluteFilePath') &&
+    mainSource.includes("from './ipc-validate'") &&
+    mainSource.includes('isValidProjectConfig(payload.config)') &&
+    mainSource.includes('isSessionId(')
+  out.push({
+    id: 'static.ipc.validation',
+    title: 'IPC 入参白名单校验（形状/长度/路径安全）',
+    status: ipcValidation ? 'pass' : 'fail',
+    message: ipcValidation
+      ? 'ipc-validate 提供白名单校验，main.ts 每个处理器前置校验'
+      : '需新增 electron/ipc-validate.ts 并在 main.ts 各 IPC 处理器校验入参',
+  })
+
+  const chmDecodeSource = fs.readFileSync(path.join(ROOT, 'electron/chm-text.ts'), 'utf8')
+  const asciiSafeDecode =
+    chmDecodeSource.includes('function isPureAscii') &&
+    chmDecodeSource.includes('if (isPureAscii(body))') &&
+    chmDecodeSource.includes('looksLikeUtf16Le(buf)')
+  out.push({
+    id: 'static.decode.ascii-safe',
+    title: '纯 ASCII / Windows-1252 页面不被误判为 UTF-16',
+    status: asciiSafeDecode ? 'pass' : 'fail',
+    message: asciiSafeDecode
+      ? 'chm-text 对纯 ASCII 直接返回；UTF-16LE 候选仅在存在 BOM/NUL 交错证据时参与打分'
+      : '需在 chm-text 增加 isPureAscii 短路，并限制 UTF-16LE 候选参与条件',
+  })
+
   const locales = {
     'zh-Hans': path.join(ROOT, 'src/i18n/zh-Hans.ts'),
     'zh-Hant': path.join(ROOT, 'src/i18n/zh-Hant.ts'),

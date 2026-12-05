@@ -177,9 +177,28 @@ function hasNonAscii(buf: Buffer): boolean {
   return false
 }
 
+/**
+ * 纯 ASCII 字节流无需猜测编码：任何候选解码都应得到同一段文本。
+ * 之前 UTF-16LE 候选会把 ASCII 字节对拼成大量 CJK 字符而"胜出"，
+ * 导致声明 Windows-1252 的英文帮助页（如 7-zip.chm）整页乱码。
+ */
+function isPureAscii(buf: Buffer): boolean {
+  return !hasNonAscii(buf)
+}
+
+function hasControlNoise(s: string): boolean {
+  for (const ch of s) {
+    const c = ch.codePointAt(0) ?? 0
+    if (c < 0x20 && c !== 0x09 && c !== 0x0a && c !== 0x0d) {
+      return true
+    }
+  }
+  return false
+}
+
 /** 在多种解码结果中择优（用于无 HTML meta 的 #SYSTEM 等） */
 function pickUtf16WhenStrongest(buf: Buffer): string | null {
-  if (buf.length < 2 || buf.length % 2 !== 0) {
+  if (buf.length < 2 || buf.length % 2 !== 0 || isPureAscii(buf)) {
     return null
   }
   const u16 = buf.toString('utf16le')
@@ -201,10 +220,11 @@ function pickUtf16WhenStrongest(buf: Buffer): string | null {
 }
 
 function scoreDecodedText(s: string): number {
-  return countCjk(s) * 4 - replacementPenalty(s)
+  // 控制字符基本只出现在解错编码的结果里，比"猜中更多汉字"更可信地说明解码失败。
+  return countCjk(s) * 4 - replacementPenalty(s) - (hasControlNoise(s) ? 24 : 0)
 }
 
-type ChmTextEncoding = 'utf-8' | 'gb18030' | 'cp950' | 'utf16le'
+type ChmTextEncoding = 'utf-8' | 'gb18030' | 'cp950' | 'cp1252' | 'utf16le'
 
 function decodeRawBuffer(buf: Buffer, encoding: ChmTextEncoding): string {
   if (encoding === 'gb18030') {
@@ -212,6 +232,9 @@ function decodeRawBuffer(buf: Buffer, encoding: ChmTextEncoding): string {
   }
   if (encoding === 'cp950') {
     return iconv.decode(buf, 'cp950')
+  }
+  if (encoding === 'cp1252') {
+    return iconv.decode(buf, 'cp1252')
   }
   if (encoding === 'utf16le') {
     return buf.toString('utf16le')
@@ -221,7 +244,9 @@ function decodeRawBuffer(buf: Buffer, encoding: ChmTextEncoding): string {
 
 function encodingCandidates(buf: Buffer): ChmTextEncoding[] {
   const out: ChmTextEncoding[] = ['utf-8', 'gb18030', 'cp950']
-  if (buf.length >= 2 && buf.length % 2 === 0) {
+  // 只有存在 UTF-16LE 证据（BOM 或 ASCII+NUL 交错）时才参与打分，
+  // 否则纯 ASCII 的字节对会被拼成汉字、错误胜出。
+  if (buf.length >= 2 && buf.length % 2 === 0 && looksLikeUtf16Le(buf)) {
     out.push('utf16le')
   }
   return out
@@ -235,9 +260,13 @@ function pickBestDecodedText(
   let best = ''
   let bestScore = Number.NEGATIVE_INFINITY
   const tag = metaTag?.toLowerCase() ?? ''
+  const encs = [...candidates]
+  if (/1252|8859-1|latin/i.test(tag) && !encs.includes('cp1252')) {
+    encs.push('cp1252')
+  }
   // 字节流本身是合法 UTF-8 时，utf-8 解码基本可排除歧义（误判 GBK 会得到含假名/韩文的乱码）。
   const utf8Bonus = hasNonAscii(buf) && looksLikeValidUtf8(buf) ? 20 : 0
-  for (const enc of candidates) {
+  for (const enc of encs) {
     const text = decodeRawBuffer(buf, enc)
     let score = scoreDecodedText(text)
     if (enc === 'utf-8') {
@@ -258,6 +287,9 @@ function pickBestDecodedText(
     }
     if ((tag.includes('utf-8') || tag === 'utf8') && enc === 'utf-8') {
       score += 4
+    }
+    if (/1252|8859-1|latin/i.test(tag) && enc === 'cp1252') {
+      score += 6
     }
     if (score > bestScore) {
       bestScore = score
@@ -289,6 +321,12 @@ function decodeChmString(
     return decodeRawBuffer(body, 'cp950')
   }
 
+  // 纯 ASCII 内容不存在编码歧义：直接按 ASCII 返回，
+  // 避免 UTF-16LE 等候选把字节对拼成"看起来更合理"的汉字。
+  if (isPureAscii(body)) {
+    return body.toString('utf8')
+  }
+
   const metaTag = opts.isHtml ? sniffHtmlCharset(body) : null
   if (metaTag) {
     const lower = metaTag.toLowerCase()
@@ -305,6 +343,9 @@ function decodeChmString(
     }
     if (lower.includes('utf-8') || lower === 'utf8') {
       return body.toString('utf8')
+    }
+    if (/1252|8859-1|latin/i.test(lower)) {
+      return decodeRawBuffer(body, 'cp1252')
     }
   }
 

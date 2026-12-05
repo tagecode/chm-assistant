@@ -16,10 +16,25 @@
 **最近一次自动化摘要**（填写 `test:mvp` 输出或报告中的通过/失败/跳过数）：
 
 ```
-通过: 28  失败: 0  跳过: 1  平台: win32-x64
+通过: 30  失败: 0  跳过: 1  平台: win32-x64
 ```
 
-> 唯一跳过项为人工项：超大 CHM（7.4.large，未设置 `CHM_ASSISTANT_LARGE_SAMPLE`）。GBK 样例（7.1）已入库 `test/fixtures/gbk/sample.chm`：打开、目录非空、正文中文、全文搜索「的」（5 条）、页内关键词「页内查找」（`/docs/search.html`）均自动通过。目录滚动同步回报锚点 `b`。7.5 安装包检查已改为「当前版本产物 + `latest.yml` 版本一致」，v0.2.0 NSIS/portable 已产出并实测启动。2026-12-05 完成 P1/P2 后新增 4 项静态检查（路径/IPC 防护、编码记忆、编译流式、外壳 CSP+sandbox），收尾 §1.5/§1.7/§6.2 后又补 2 项（错误脱敏、编辑器按需加载），总计 28 项。下面各表的 ☐ 仍是界面与安装包的人工项，本次没有代替勾选。
+> 唯一跳过项为人工项：超大 CHM（7.4.large，未设置 `CHM_ASSISTANT_LARGE_SAMPLE`）。GBK 样例（7.1）已入库 `test/fixtures/gbk/sample.chm`：打开、目录非空、正文中文、全文搜索「的」（5 条）、页内关键词「页内查找」（`/docs/search.html`）均自动通过。目录滚动同步回报锚点 `b`。7.5 安装包检查已改为「当前版本产物 + `latest.yml` 版本一致」，v0.2.0 NSIS/portable 已产出并实测启动。2026-12-05 完成 P1/P2 后新增 4 项静态检查（路径/IPC 防护、编码记忆、编译流式、外壳 CSP+sandbox），收尾 §1.5/§1.7/§6.2 后又补 2 项（错误脱敏、编辑器按需加载），并新增 1 项 IPC 入参白名单检查（`static.ipc.validation`），2026-12-05 又修复纯 ASCII 页面乱码并新增 `static.decode.ascii-safe`，总计 31 项（30 通过 / 1 人工跳过）。下面各表的 ☐ 仍是界面与安装包的人工项，本次没有代替勾选。
+
+## 2026-12-05 UI / 端到端复检记录（自动化 + 打包态 CDP）
+
+复检对象：`docs/mvp.md` 中仍标 🟡 的项。证据来自 `pnpm run test:mvp`（30/0/1）、单元/集成/e2e 与对 `release/win-unpacked/CHM Assistant.exe` 的 CDP 实测。
+
+| 项 | 复检方式 | 结果 |
+|----|----------|------|
+| §1.5 错误脱敏 | CDP 调 `readProjectMarkdown(root, '../escape.md')` / `readProjectMarkdown(root, 'docs/__nope__.md')` | 分别返回 `参数无效`、`文件不存在`；**不含绝对路径** ✓ |
+| §1.5 IPC 入参白名单 | CDP 调 `getChmSessionEncoding('bad-session')`、`searchChmSession('bad-session','q')`、`openChmSession('relative/path.chm')`；`project:*` 非绝对 rootPath | 返回 `auto`、`[]`、`FS_INVALID`；非法负载被拒 ✓（`tests/unit/ipc-validate.test.ts` 9 组） |
+| §1.7 Monaco 按需加载 | `static.composer.editor-lazy` + 代码路径（`editorArmed` 占位 → 点击才挂载） | 通过静态检查；未在本次会话中做点击级人工复核（☐ 由人工补） |
+| §2.5 i18n 缺 key | `tests/unit/ui-i18n.test.ts` 新增「falls back to the key」用例 | 三语均回退为 key 且不崩溃 ✓ |
+| §3.4 侧栏面板 | 代码路径：目录/索引/搜索均渲染，书签为占位；`SidePanelTabs` 切换 | 结构存在；界面观感待人工 ☐ |
+| §7.5 安装包启动 | `release/win-unpacked/CHM Assistant.exe --remote-debugging-port=9337` + CDP | 页面加载成功、CSP meta 生效、preload API 可用 ✓；安装器安装流程仍待人工 ☐ |
+| 设置文件损坏恢复 | 把 `%APPDATA%\chm-assistant\chm-assistant.json` 写成非法 JSON 后启动 | 损坏文件改名 `*.corrupt-<时间戳>` 备份，应用以默认值正常启动 ✓ |
+
 
 ---
 
