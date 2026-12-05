@@ -35,6 +35,32 @@
 | §7.5 安装包启动 | `release/win-unpacked/CHM Assistant.exe --remote-debugging-port=9337` + CDP | 页面加载成功、CSP meta 生效、preload API 可用 ✓；安装器安装流程仍待人工 ☐ |
 | 设置文件损坏恢复 | 把 `%APPDATA%\chm-assistant\chm-assistant.json` 写成非法 JSON 后启动 | 损坏文件改名 `*.corrupt-<时间戳>` 备份，应用以默认值正常启动 ✓ |
 
+## 2026-12-05 macOS（darwin-x64）完整回归记录
+
+| 检查 | 命令 | 结果 |
+|------|------|------|
+| 类型检查 / Lint | `pnpm exec tsc -b`、`pnpm run lint` | 0 错误 ✓ |
+| 单元测试 | `pnpm run test:unit` | 11 文件 / 75 用例全部通过 ✓ |
+| 集成测试 | `pnpm run test:integration` | 2 文件 / 6 用例全部通过 ✓ |
+| 渲染进程 E2E | `pnpm run test:e2e` | 5 用例全部通过（Playwright + Desktop Chrome）✓ |
+| MVP §7 验收 | `pnpm run test:mvp` | **33 通过 / 0 失败 / 0 警告 / 1 人工跳过**（7.4.large 超大 CHM，需 `CHM_ASSISTANT_LARGE_SAMPLE`）✓ |
+| 打包 | `pnpm run dist:mac` | 产出 `release/CHM Assistant-v0.2.0-mac-x64.dmg|.zip`，`latest-mac.yml` 版本 0.2.0；未签名（本机无 Developer ID），DMG 可挂载、`.app` 可启动 ✓ |
+
+打包态 CDP 实测（`release/mac/CHM Assistant.app` + `--remote-debugging-port=9337`）：
+
+| 项 | 结果 |
+|----|------|
+| 版本 / 运行时 | `getAppMetadata` → 0.2.0 / Electron 41.2.0 / Chromium 146 / darwin-x64 ✓ |
+| `window:get-state` | 返回 `{maximized:false, fullscreen:false, platform:'darwin'}` ✓ |
+| `update:get-status` | 返回 `{phase:'current', version:'0.2.0'}` ✓（此前 dev 报「No handler registered」的同类问题在打包态不复现） |
+| CSP | `dist/index.html` 注入 CSP meta，`script-src 'self'` ✓ |
+| 内置编译器 | `getCompilerStatus` → `chmcmd`，`source:'bundled'`，路径位于 `Contents/Resources/compilers/darwin-x64/chmcmd` ✓ |
+| 打开 GBK CHM | 打开 `test/fixtures/gbk/sample.chm` 成功；标题「GBK 验收样例」、目录 3 节点、正文 135 字符含中文、全文搜索「的」命中 5 条 ✓ |
+| 打包态编译 | CDP 新建临时项目并 `compileProject` → 编译成功（`dist/打包验收.chm`），chmcmd 日志可读 ✓ |
+| 未签名提示 | electron-builder 跳过签名（无 Developer ID），安装分发前需人工签名/公证 ☐ |
+
+> 附：验收脚本 `electron/mvp-smoke.ts` 的 7.5 检查改为按平台读取更新通道文件（darwin 读 `latest-mac.yml`，其余读 `latest.yml`），修复了 macOS 上「latest.yml 缺失」的误报。
+> 各表 7.1–7.5 中的人工 UI 项（界面观感、安装器向导、三语切换）仍需人工勾选。
 
 ---
 

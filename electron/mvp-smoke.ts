@@ -507,7 +507,9 @@ function checkPackagedArtifacts() {
   const current = installers.filter((n) => n.includes(version))
   const stale = installers.filter((n) => !n.includes(version))
 
-  const latestYml = path.join(releaseDir, 'latest.yml')
+  // 更新通道文件按平台区分：macOS 用 latest-mac.yml，Windows/Linux 用 latest.yml
+  const latestYmlName = process.platform === 'darwin' ? 'latest-mac.yml' : 'latest.yml'
+  const latestYml = path.join(releaseDir, latestYmlName)
   let ymlVersion: string | null = null
   if (fs.existsSync(latestYml)) {
     const match = /^version:\s*'?"?([^'"\s]+)'?"?/m.exec(
@@ -521,7 +523,7 @@ function checkPackagedArtifacts() {
   if (current.length) parts.push(`当前版本: ${current.join(', ')}`)
   if (stale.length) parts.push(`旧版本(需重新打包): ${stale.join(', ')}`)
   if (!installers.length) parts.push('(没有安装包)')
-  parts.push(`latest.yml: ${ymlVersion ?? '缺失'}`)
+  parts.push(`${latestYmlName}: ${ymlVersion ?? '缺失'}`)
 
   record({
     id: '7.5.packaged',
