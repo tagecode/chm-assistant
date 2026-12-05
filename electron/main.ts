@@ -3,6 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { app, BrowserWindow, dialog, ipcMain, protocol, shell } from 'electron'
+import type { IpcMainInvokeEvent } from 'electron'
 import Store from 'electron-store'
 
 import { registerAppUpdate } from './app-update'
@@ -10,9 +11,15 @@ import { registerChmProtocol } from './chm-protocol'
 import {
   closeChmSession,
   closeAllChmSessions,
+  getSessionRecord,
   openChmSession,
   readChmPagePlainText,
 } from './chm-reader-service'
+import {
+  isChmEncodingPref,
+  resolveEffectiveChmEncoding,
+  withStoredChmEncoding,
+} from './reader-encoding'
 import { searchChmSessionAsync } from './chm-search'
 import { getCompilerStatus } from './compiler-resolve'
 import {
@@ -86,6 +93,27 @@ const settingsStore = new Store<PersistedState>({
 
 let mainWindow: BrowserWindow | null = null
 const chmSearchAbortBySession = new Map<string, AbortController>()
+/** 会话内临时覆盖的正文编码（选择「自动」时清除，回退到按文件记忆/全局默认） */
+const sessionEncodingOverride = new Map<string, string>()
+
+function resolveFileEncoding(filePath: string): string {
+  return resolveEffectiveChmEncoding(
+    { stored: settingsStore.get('readerEncodingByFile'), filePath },
+    settingsStore.get('readerEncoding'),
+  )
+}
+
+function resolveSessionEncoding(sessionId: string): string {
+  const record = getSessionRecord(sessionId)
+  return resolveEffectiveChmEncoding(
+    {
+      sessionOverride: sessionEncodingOverride.get(sessionId),
+      stored: settingsStore.get('readerEncodingByFile'),
+      filePath: record?.filePath,
+    },
+    settingsStore.get('readerEncoding'),
+  )
+}
 
 function getRecentMaxCount(): number {
   return clampRecentMaxCount(settingsStore.get('recentMaxCount'))
@@ -130,6 +158,7 @@ function createMainWindow() {
       preload: path.join(__dirname, 'preload.mjs'),
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
     },
   })
 
@@ -146,7 +175,29 @@ function createMainWindow() {
 }
 
 function registerIpcHandlers() {
-  ipcMain.handle('app:get-metadata', () => ({
+  /**
+   * 统一包一层 sender 校验：只接受主窗口主框架的调用。
+   * 渲染进程被注入内容（例如恶意 CHM 页面）时无法伪造 IPC。
+   */
+  const registerHandler: typeof ipcMain.handle = ((channel, listener) =>
+    ipcMain.handle(channel, (event: IpcMainInvokeEvent, ...args: unknown[]) => {
+      const trusted =
+        mainWindow != null &&
+        !mainWindow.isDestroyed() &&
+        event.sender === mainWindow.webContents &&
+        event.senderFrame === mainWindow.webContents.mainFrame
+      if (!trusted) {
+        throw new Error('UNTRUSTED_IPC_SENDER')
+      }
+      return (
+        listener as unknown as (
+          event: IpcMainInvokeEvent,
+          ...args: unknown[]
+        ) => unknown
+      )(event, ...args)
+    })) as typeof ipcMain.handle
+
+  registerHandler('app:get-metadata', () => ({
     name: app.getName(),
     version: app.getVersion(),
     electron: process.versions.electron,
@@ -156,7 +207,7 @@ function registerIpcHandlers() {
     arch: process.arch,
   }))
 
-  ipcMain.handle('settings:get', () => ({
+  registerHandler('settings:get', () => ({
     theme: settingsStore.get('theme'),
     locale: settingsStore.get('locale'),
     readerEncoding: settingsStore.get('readerEncoding'),
@@ -165,28 +216,28 @@ function registerIpcHandlers() {
     recentMaxCount: getRecentMaxCount(),
   }))
 
-  ipcMain.handle('settings:set-theme', (_event, theme: ThemeMode) => {
+  registerHandler('settings:set-theme', (_event, theme: ThemeMode) => {
     settingsStore.set('theme', theme)
     return theme
   })
 
-  ipcMain.handle('settings:set-locale', (_event, locale: LocaleMode) => {
+  registerHandler('settings:set-locale', (_event, locale: LocaleMode) => {
     settingsStore.set('locale', locale)
     refreshApplicationMenu()
     return locale
   })
 
-  ipcMain.handle('settings:set-reader-encoding', (_event, encoding: string) => {
+  registerHandler('settings:set-reader-encoding', (_event, encoding: string) => {
     settingsStore.set('readerEncoding', encoding)
     return encoding
   })
 
-  ipcMain.handle('settings:set-chm-compiler-path', (_event, compilerPath: string) => {
+  registerHandler('settings:set-chm-compiler-path', (_event, compilerPath: string) => {
     settingsStore.set('chmCompilerPath', compilerPath)
     return compilerPath
   })
 
-  ipcMain.handle('settings:set-compile-temp-dir', (_event, dir: string) => {
+  registerHandler('settings:set-compile-temp-dir', (_event, dir: string) => {
     const validated = validateCompileTempDir(dir)
     if (!validated.ok) {
       return validated
@@ -195,22 +246,22 @@ function registerIpcHandlers() {
     return { ok: true as const, path: validated.path }
   })
 
-  ipcMain.handle('settings:set-recent-max-count', (_event, count: number) => {
+  registerHandler('settings:set-recent-max-count', (_event, count: number) => {
     const next = clampRecentMaxCount(count)
     settingsStore.set('recentMaxCount', next)
     trimRecentList(next)
     return next
   })
 
-  ipcMain.handle('compiler:get-status', () =>
+  registerHandler('compiler:get-status', () =>
     getCompilerStatus(settingsStore.get('chmCompilerPath') || null),
   )
 
-  ipcMain.handle('shell:open-external', (_event, url: string) => {
+  registerHandler('shell:open-external', (_event, url: string) => {
     void shell.openExternal(url)
   })
 
-  ipcMain.handle('dialog:pick-compiler', async (event) => {
+  registerHandler('dialog:pick-compiler', async (event) => {
     const win =
       BrowserWindow.fromWebContents(event.sender) ?? BrowserWindow.getFocusedWindow()
     if (!win) {
@@ -230,7 +281,7 @@ function registerIpcHandlers() {
     return filePaths[0] ?? null
   })
 
-  ipcMain.handle('dialog:pick-compile-temp-dir', async (event) => {
+  registerHandler('dialog:pick-compile-temp-dir', async (event) => {
     const win =
       BrowserWindow.fromWebContents(event.sender) ?? BrowserWindow.getFocusedWindow()
     if (!win) {
@@ -259,27 +310,27 @@ function registerIpcHandlers() {
     return validated.path
   })
 
-  ipcMain.handle('recent:get', () => {
+  registerHandler('recent:get', () => {
     trimRecentList()
     return settingsStore.get('recent')
   })
 
-  ipcMain.handle(
+  registerHandler(
     'recent:add',
     (_event, entry: Omit<RecentEntry, 'openedAt'>) => pushRecent(entry),
   )
 
-  ipcMain.handle('recent:clear', () => {
+  registerHandler('recent:clear', () => {
     settingsStore.set('recent', [])
   })
 
-  ipcMain.handle('workspace:get', () => settingsStore.get('workspace'))
+  registerHandler('workspace:get', () => settingsStore.get('workspace'))
 
-  ipcMain.handle('workspace:set', (_event, session: WorkspaceSession | null) => {
+  registerHandler('workspace:set', (_event, session: WorkspaceSession | null) => {
     settingsStore.set('workspace', session)
   })
 
-  ipcMain.handle('dialog:open-chm', async (event) => {
+  registerHandler('dialog:open-chm', async (event) => {
     const win =
       BrowserWindow.fromWebContents(event.sender) ?? BrowserWindow.getFocusedWindow()
     if (!win) {
@@ -296,7 +347,7 @@ function registerIpcHandlers() {
     return filePaths[0] ?? null
   })
 
-  ipcMain.handle('dialog:open-project', async (event) => {
+  registerHandler('dialog:open-project', async (event) => {
     const win =
       BrowserWindow.fromWebContents(event.sender) ?? BrowserWindow.getFocusedWindow()
     if (!win) {
@@ -312,7 +363,7 @@ function registerIpcHandlers() {
     return filePaths[0] ?? null
   })
 
-  ipcMain.handle(
+  registerHandler(
     'project:create',
     (_event, payload: { rootPath: string; title: string }) => {
       const result = createProjectInDirectory(payload.rootPath, payload.title)
@@ -323,23 +374,66 @@ function registerIpcHandlers() {
     },
   )
 
-  ipcMain.handle('chm:open-session', (_event, filePath: string) =>
-    openChmSession(filePath, settingsStore.get('readerEncoding')),
-  )
+  registerHandler('chm:open-session', async (event, filePath: string) => {
+    const sender = event.sender
+    return openChmSession(filePath, resolveFileEncoding(filePath), {
+      onPhase: (phase) => {
+        if (!sender.isDestroyed()) {
+          sender.send('chm:open-progress', phase, filePath)
+        }
+      },
+    })
+  })
 
-  ipcMain.handle('chm:close-session', (_event, sessionId: string) => {
+  registerHandler('chm:close-session', (_event, sessionId: string) => {
     chmSearchAbortBySession.get(sessionId)?.abort()
     chmSearchAbortBySession.delete(sessionId)
+    sessionEncodingOverride.delete(sessionId)
     closeChmSession(sessionId)
   })
 
-  ipcMain.handle('chm:search', async (_event, sessionId: string, query: string) => {
+  registerHandler('chm:get-session-encoding', (_event, sessionId: string) =>
+    resolveSessionEncoding(sessionId),
+  )
+
+  registerHandler(
+    'chm:set-session-encoding',
+    (_event, payload: { sessionId: string; encoding: string }) => {
+      if (!isChmEncodingPref(payload.encoding)) {
+        return { ok: false as const, message: 'unsupported encoding' }
+      }
+      const record = getSessionRecord(payload.sessionId)
+      if (!record) {
+        return { ok: false as const, message: 'unknown session' }
+      }
+      if (payload.encoding === 'auto') {
+        sessionEncodingOverride.delete(payload.sessionId)
+      } else {
+        sessionEncodingOverride.set(payload.sessionId, payload.encoding)
+      }
+      const next = withStoredChmEncoding(
+        settingsStore.get('readerEncodingByFile'),
+        record.filePath,
+        payload.encoding,
+      )
+      settingsStore.set('readerEncodingByFile', next)
+      return { ok: true as const, encoding: payload.encoding }
+    },
+  )
+
+  registerHandler('chm:search', async (event, sessionId: string, query: string) => {
     chmSearchAbortBySession.get(sessionId)?.abort()
     const ac = new AbortController()
     chmSearchAbortBySession.set(sessionId, ac)
+    const sender = event.sender
     try {
-      return await searchChmSessionAsync(sessionId, query, settingsStore.get('readerEncoding'), {
+      return await searchChmSessionAsync(sessionId, query, resolveSessionEncoding(sessionId), {
         signal: ac.signal,
+        onProgress: ({ scanned, total }) => {
+          if (!sender.isDestroyed()) {
+            sender.send('chm:search-progress', { sessionId, scanned, total })
+          }
+        },
       })
     } finally {
       if (chmSearchAbortBySession.get(sessionId) === ac) {
@@ -348,18 +442,21 @@ function registerIpcHandlers() {
     }
   })
 
-  ipcMain.handle(
+  registerHandler(
     'chm:plain-text',
     (_event, payload: { sessionId: string; internalPath: string }) =>
       readChmPagePlainText(
         payload.sessionId,
         payload.internalPath,
-        settingsStore.get('readerEncoding'),
+        resolveSessionEncoding(payload.sessionId),
       ),
   )
 
-  ipcMain.handle('app:open-notices', async () => {
+  registerHandler('app:open-notices', async () => {
+    // 打包后 app.asar 内的文件无法交给系统默认程序打开，NOTICES 通过
+    // extraResources 复制到 resources/NOTICES.md，优先用它。
     const candidates = [
+      path.join(process.resourcesPath, 'NOTICES.md'),
       path.join(app.getAppPath(), 'dist', 'NOTICES.md'),
       path.join(app.getAppPath(), 'public', 'NOTICES.md'),
     ]
@@ -374,27 +471,27 @@ function registerIpcHandlers() {
     return { ok: true as const, path: noticesPath }
   })
 
-  ipcMain.handle('project:load', (_event, rootPath: string) => loadProject(rootPath))
+  registerHandler('project:load', (_event, rootPath: string) => loadProject(rootPath))
 
-  ipcMain.handle(
+  registerHandler(
     'project:save-config',
     (_event, payload: { rootPath: string; config: ChmProjectConfig }) =>
       saveProject(payload.rootPath, payload.config),
   )
 
-  ipcMain.handle(
+  registerHandler(
     'project:read-md',
     (_event, payload: { rootPath: string; mdPath: string }) =>
       readProjectMarkdown(payload.rootPath, payload.mdPath),
   )
 
-  ipcMain.handle(
+  registerHandler(
     'project:write-md',
     (_event, payload: { rootPath: string; mdPath: string; content: string }) =>
       writeProjectMarkdown(payload.rootPath, payload.mdPath, payload.content),
   )
 
-  ipcMain.handle(
+  registerHandler(
     'project:create-page',
     (
       _event,
@@ -415,7 +512,7 @@ function registerIpcHandlers() {
       ),
   )
 
-  ipcMain.handle(
+  registerHandler(
     'project:create-folder',
     (
       _event,
@@ -434,7 +531,7 @@ function registerIpcHandlers() {
       ),
   )
 
-  ipcMain.handle(
+  registerHandler(
     'project:refresh-toc',
     (_event, payload: { rootPath: string; config: ChmProjectConfig }) => {
       const next = refreshProjectToc(payload.rootPath, payload.config)
@@ -442,7 +539,7 @@ function registerIpcHandlers() {
     },
   )
 
-  ipcMain.handle(
+  registerHandler(
     'project:rename-toc-node',
     (
       _event,
@@ -465,7 +562,7 @@ function registerIpcHandlers() {
       ),
   )
 
-  ipcMain.handle(
+  registerHandler(
     'project:delete-toc-node',
     (
       _event,
@@ -473,7 +570,7 @@ function registerIpcHandlers() {
     ) => deleteProjectTocNode(payload.rootPath, payload.config, payload.nodeId),
   )
 
-  ipcMain.handle(
+  registerHandler(
     'project:move-toc-node',
     (
       _event,
@@ -492,7 +589,7 @@ function registerIpcHandlers() {
       ),
   )
 
-  ipcMain.handle(
+  registerHandler(
     'project:compile',
     async (event, payload: { rootPath: string; config: ChmProjectConfig }) => {
       const sender = event.sender
@@ -517,7 +614,7 @@ function registerIpcHandlers() {
     },
   )
 
-  ipcMain.handle(
+  registerHandler(
     'project:preview-html',
     (
       _event,
@@ -525,7 +622,7 @@ function registerIpcHandlers() {
     ) => buildMarkdownPreviewHtml(payload.rootPath, payload.mdPath, payload.content),
   )
 
-  ipcMain.handle(
+  registerHandler(
     'project:import-resources',
     (
       _event,
@@ -533,13 +630,13 @@ function registerIpcHandlers() {
     ) => importProjectResources(payload.rootPath, payload.config, payload.sourcePaths),
   )
 
-  ipcMain.handle(
+  registerHandler(
     'project:list-assets',
     (_event, payload: { rootPath: string; config: ChmProjectConfig }) =>
       listAssets(payload.rootPath, payload.config),
   )
 
-  ipcMain.handle('dialog:import-resources', async (event) => {
+  registerHandler('dialog:import-resources', async (event) => {
     const win =
       BrowserWindow.fromWebContents(event.sender) ?? BrowserWindow.getFocusedWindow()
     if (!win) {
@@ -574,7 +671,7 @@ function registerIpcHandlers() {
 }
 
 app.whenReady().then(() => {
-  registerChmProtocol(() => settingsStore.get('readerEncoding'))
+  registerChmProtocol((sessionId) => resolveSessionEncoding(sessionId))
   registerIpcHandlers()
   registerAppUpdate(() => mainWindow)
   refreshApplicationMenu()

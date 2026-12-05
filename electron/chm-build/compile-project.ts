@@ -12,8 +12,8 @@ import {
   readUtf8NoBom,
   resolveMdPath,
 } from '../project-fs'
-import { generateHhc } from './hhc-generator'
-import { generateHhk } from './hhk-generator'
+import { generateHhcWithLineMap } from './hhc-generator'
+import { generateHhkWithLineMap } from './hhk-generator'
 import {
   formatNavLocalPath,
   generateHhp,
@@ -28,7 +28,7 @@ import {
   writeCompileTextFile,
 } from './compile-encoding'
 import { markdownToCompileHtmlBody, wrapHtmlDocument } from './md-to-html'
-import { parseCompilerLogLine } from './parse-compiler-log'
+import { parseCompilerLogLine, type ParseCompilerLogContext } from './parse-compiler-log'
 import {
   compilerOutputIndicatesFailure,
   pickCompilerErrorLine,
@@ -278,7 +278,7 @@ export async function compileProject(
   })
   const { projectRoot, buildDir, compilerChmPath, staged, stagingRoot } = workspace
   const chmPath = workspace.finalChmPath
-  const logCtx = { rootPath: projectRoot, buildDir }
+  const logCtx: ParseCompilerLogContext = { rootPath: projectRoot, buildDir }
 
   if (staged) {
     emit({
@@ -393,14 +393,24 @@ export async function compileProject(
 
   emit({ level: 'info', message: '正在生成 .hhc / .hhk / .hhp…' })
   const navMeta = encProfile.htmlMetaCharset
+  const hhc = generateHhcWithLineMap(config.toc, mdToNavHtml, {
+    metaCharset: navMeta,
+  })
+  const hhk = generateHhkWithLineMap(config.toc, mdToNavHtml, {
+    metaCharset: navMeta,
+  })
+  logCtx.navLineMaps = {
+    [HHC_NAME]: hhc.lineMap,
+    [HHK_NAME]: hhk.lineMap,
+  }
   writeCompileTextFile(
     path.join(buildDir, HHC_NAME),
-    generateHhc(config.toc, mdToNavHtml, { metaCharset: navMeta }),
+    hhc.text,
     encProfile.encoding,
   )
   writeCompileTextFile(
     path.join(buildDir, HHK_NAME),
-    generateHhk(config.toc, mdToNavHtml, { metaCharset: navMeta }),
+    hhk.text,
     encProfile.encoding,
   )
 
@@ -433,26 +443,20 @@ export async function compileProject(
   }
 
   emit({ level: 'info', message: '正在调用外部 CHM 编译器…' })
+  const emitCompilerLine = (line: string) => {
+    if (!line.trim()) {
+      return
+    }
+    emit(parseCompilerLogLine(line, logCtx))
+  }
+  // 编译器输出逐行实时转发给 UI，不再等进程退出后一次性回放。
   const { code, stdout, stderr } = await runChmCompiler(
     hhpPath,
     compilerPathProfile,
     customCompilerPath,
     compiler,
+    { onLine: emitCompilerLine },
   )
-  const emitCompilerLine = (line: string) => {
-    const parsed = parseCompilerLogLine(line, logCtx)
-    emit(parsed)
-  }
-  if (stdout.trim()) {
-    for (const line of stdout.split(/\r?\n/).filter(Boolean)) {
-      emitCompilerLine(line)
-    }
-  }
-  if (stderr.trim()) {
-    for (const line of stderr.split(/\r?\n/).filter(Boolean)) {
-      emitCompilerLine(line)
-    }
-  }
 
   const compilerReportedFailure = compilerOutputIndicatesFailure(stdout, stderr)
   const chmCreated = fs.existsSync(compilerChmPath)

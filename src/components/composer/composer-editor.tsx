@@ -2,7 +2,8 @@ import { forwardRef, lazy, Suspense, useEffect, useImperativeHandle, useRef } fr
 import type { OnMount } from '@monaco-editor/react'
 import type { editor } from 'monaco-editor'
 
-const MonacoEditor = lazy(() => import('@monaco-editor/react'))
+// 走本地打包的 Monaco（含 worker），避免依赖 jsdelivr CDN。
+const MonacoEditor = lazy(() => import('./monaco-bundle'))
 
 export interface ComposerEditorHandle {
   revealLine: (line: number) => void

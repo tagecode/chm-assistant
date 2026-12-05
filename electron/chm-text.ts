@@ -125,34 +125,12 @@ export function detectEncodingHeuristic(buf: Buffer, isHtml: boolean): 'utf-8' |
 }
 
 export function transcodeBuffer(buf: Buffer, pref: string, isHtml: boolean): Buffer {
-  const body = stripBom(buf)
-  if (!isHtml && pref === 'auto') {
-    return body
-  }
   if (pref === 'utf-8') {
-    return body
+    return stripBom(buf)
   }
-  if (pref === 'gb18030') {
-    return Buffer.from(iconv.decode(body, 'gb18030'), 'utf8')
-  }
-  if (pref === 'auto') {
-    const detected = detectEncodingHeuristic(body, isHtml)
-    if (detected === 'gb18030') {
-      return Buffer.from(iconv.decode(body, 'gb18030'), 'utf8')
-    }
-    if (detected === 'cp950') {
-      return Buffer.from(iconv.decode(body, 'cp950'), 'utf8')
-    }
-    return body
-  }
-  const tag = isHtml ? sniffHtmlCharset(body)?.toLowerCase() : null
-  if (
-    tag &&
-    (tag.includes('gb') || tag === 'windows-936' || tag === 'gbk' || tag === 'gb2312')
-  ) {
-    return Buffer.from(iconv.decode(body, 'gb18030'), 'utf8')
-  }
-  return body
+  // auto 与显式编码统一走 decodeChmString：UTF-16 → 显式 meta → 多候选打分择优，
+  // 保证正文页、纯文本页与 .hhc/.hhk 导航使用同一套探测逻辑。
+  return Buffer.from(decodeChmString(buf, pref, { isHtml }), 'utf8')
 }
 
 function countCjk(s: string): number {
@@ -169,14 +147,34 @@ function countCjk(s: string): number {
 function replacementPenalty(s: string): number {
   let n = 0
   for (const ch of s) {
-    if (ch === '\uFFFD') {
+    const c = ch.codePointAt(0) ?? 0
+    if (c === 0xfffd) {
       n += 8
-    }
-    if (ch === '\u0000') {
+    } else if (c === 0) {
       n += 4
+    } else if (c >= 0xac00 && c <= 0xd7a3) {
+      // 韩文音节：GBK/Big5 互错的典型结果
+      n += 6
+    } else if (c >= 0x3040 && c <= 0x30ff) {
+      // 日文假名：UTF-8 被按 GBK 解释时常见
+      n += 6
+    } else if (c >= 0x3400 && c <= 0x4dbf) {
+      // CJK 扩展 A
+      n += 6
+    } else if (c >= 0x20000 && c <= 0x2fa1f) {
+      n += 6
     }
   }
   return n
+}
+
+function hasNonAscii(buf: Buffer): boolean {
+  for (const byte of buf) {
+    if (byte > 0x7f) {
+      return true
+    }
+  }
+  return false
 }
 
 /** 在多种解码结果中择优（用于无 HTML meta 的 #SYSTEM 等） */
@@ -237,9 +235,14 @@ function pickBestDecodedText(
   let best = ''
   let bestScore = Number.NEGATIVE_INFINITY
   const tag = metaTag?.toLowerCase() ?? ''
+  // 字节流本身是合法 UTF-8 时，utf-8 解码基本可排除歧义（误判 GBK 会得到含假名/韩文的乱码）。
+  const utf8Bonus = hasNonAscii(buf) && looksLikeValidUtf8(buf) ? 20 : 0
   for (const enc of candidates) {
     const text = decodeRawBuffer(buf, enc)
     let score = scoreDecodedText(text)
+    if (enc === 'utf-8') {
+      score += utf8Bonus
+    }
     if (
       tag &&
       (tag.includes('gb') ||
@@ -281,6 +284,9 @@ function decodeChmString(
   }
   if (readerEncodingPref === 'gb18030') {
     return decodeRawBuffer(body, 'gb18030')
+  }
+  if (readerEncodingPref === 'cp950') {
+    return decodeRawBuffer(body, 'cp950')
   }
 
   const metaTag = opts.isHtml ? sniffHtmlCharset(body) : null

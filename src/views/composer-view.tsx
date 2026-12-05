@@ -297,9 +297,8 @@ export function ComposerView({
     (line: CompileLogLine) => {
       const md = logSourceToMd(line.sourcePath)
       if (!md) return
-      if (line.line) {
-        pendingRevealLine.current = line.line
-      }
+      // 导航文件（.hhc/.hhk）的报错已映射回 md；没有精确行号时跳到文件开头。
+      pendingRevealLine.current = line.line ?? 1
       void selectMd(md)
     },
     [selectMd],
@@ -355,7 +354,10 @@ export function ComposerView({
     const result = await api.compileProject(rootPath, config)
     setCompiling(false)
     if (result.logs.length) {
-      setCompileLogs(result.logs)
+      // 日志已通过 onCompileLog 实时追加；这里只补上可能缺失的尾部，避免整段重复。
+      setCompileLogs((prev) =>
+        prev.length >= result.logs.length ? prev : result.logs,
+      )
     }
     if (!result.ok) {
       if (result.error === 'COMPILER_NOT_FOUND') {

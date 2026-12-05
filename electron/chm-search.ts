@@ -116,6 +116,8 @@ export function searchChmSession(
 export type SearchChmSessionOptions = {
   signal?: AbortSignal
   maxResults?: number
+  /** 每扫描一批页面回报一次进度 */
+  onProgress?: (progress: { scanned: number; total: number }) => void
 }
 
 /** 异步分批全文检索，不阻塞 Electron 主进程事件循环 */
@@ -160,9 +162,12 @@ export async function searchChmSessionAsync(
     }
 
     if (i > 0 && i % SCAN_BATCH_SIZE === 0) {
+      options.onProgress?.({ scanned: i + 1, total: htmlPaths.length })
       await yieldToEventLoop()
     }
   }
+
+  options.onProgress?.({ scanned: htmlPaths.length, total: htmlPaths.length })
 
   return hits
 }

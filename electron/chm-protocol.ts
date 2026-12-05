@@ -97,7 +97,7 @@ function rewriteChmHtmlLinks(html: string, sessionId: string): string {
   return s
 }
 
-export function registerChmProtocol(getReaderEncoding: () => string): void {
+export function registerChmProtocol(getReaderEncoding: (sessionId: string) => string): void {
   const ses = session.defaultSession
   if (ses.protocol.isProtocolHandled('chm')) {
     ses.protocol.unhandle('chm')
@@ -111,7 +111,7 @@ export function registerChmProtocol(getReaderEncoding: () => string): void {
     if (!parsed) {
       return new Response('Bad CHM URL', { status: 400 })
     }
-    const encPref = getReaderEncoding()
+    const encPref = getReaderEncoding(parsed.sessionId)
     const { mime: mimeType, textual: isText } = mimeAndTextual(parsed.objectPath)
     let body = readObjectBytes(addon, parsed.sessionId, parsed.objectPath)
     if (!body) {

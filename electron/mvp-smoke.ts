@@ -63,7 +63,7 @@ async function checkNativeGbk() {
     return
   }
 
-  const opened = openChmSession(sample, 'auto')
+  const opened = await openChmSession(sample, 'auto')
   if (!opened.ok) {
     record({
       id: '7.1.gbk.open',
@@ -132,7 +132,7 @@ async function checkNativeGbk() {
   closeChmSession(opened.sessionId)
 }
 
-function checkCorruptChm() {
+async function checkCorruptChm() {
   const sample =
     envPath('CHM_ASSISTANT_CORRUPT_SAMPLE') ??
     path.join(ROOT, 'test/fixtures/corrupt/invalid.chm')
@@ -145,7 +145,7 @@ function checkCorruptChm() {
     })
     return
   }
-  const opened = openChmSession(sample, 'auto')
+  const opened = await openChmSession(sample, 'auto')
   record({
     id: '7.4.corrupt',
     title: '损坏 CHM 打开失败且不抛错',
@@ -154,7 +154,7 @@ function checkCorruptChm() {
   })
 }
 
-function checkLargeChm() {
+async function checkLargeChm() {
   const sample = envPath('CHM_ASSISTANT_LARGE_SAMPLE')
   if (!sample) {
     record({
@@ -167,7 +167,7 @@ function checkLargeChm() {
     return
   }
   const t0 = Date.now()
-  const opened = openChmSession(sample, 'auto')
+  const opened = await openChmSession(sample, 'auto')
   const ms = Date.now() - t0
   if (!opened.ok) {
     record({
@@ -254,7 +254,7 @@ async function checkCompileUtf8() {
     message: result.chmPath,
   })
 
-  const verify = openChmSession(result.chmPath, 'utf-8')
+  const verify = await openChmSession(result.chmPath, 'utf-8')
   if (!verify.ok) {
     record({
       id: '7.2.reader-open',
@@ -498,12 +498,36 @@ function checkPackagedArtifacts() {
       : process.platform === 'win32'
         ? [/\.exe$/i]
         : [/AppImage/i, /\.deb$/i]
-  const hit = names.some((n) => patterns.some((p) => p.test(n)))
+  const installers = names.filter((n) => patterns.some((p) => p.test(n)))
+  // 直接读 package.json：以裸脚本方式启动 electron 时 app.getVersion() 是 Electron 版本号
+  const version = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'),
+  ).version as string
+  // 只认当前 package.json 版本的产物，避免旧版本安装包让检查假通过
+  const current = installers.filter((n) => n.includes(version))
+  const stale = installers.filter((n) => !n.includes(version))
+
+  const latestYml = path.join(releaseDir, 'latest.yml')
+  let ymlVersion: string | null = null
+  if (fs.existsSync(latestYml)) {
+    const match = /^version:\s*'?"?([^'"\s]+)'?"?/m.exec(
+      fs.readFileSync(latestYml, 'utf8'),
+    )
+    ymlVersion = match?.[1] ?? null
+  }
+  const ymlOk = ymlVersion === version
+
+  const parts: string[] = []
+  if (current.length) parts.push(`当前版本: ${current.join(', ')}`)
+  if (stale.length) parts.push(`旧版本(需重新打包): ${stale.join(', ')}`)
+  if (!installers.length) parts.push('(没有安装包)')
+  parts.push(`latest.yml: ${ymlVersion ?? '缺失'}`)
+
   record({
     id: '7.5.packaged',
-    title: 'release/ 安装包产物',
-    status: hit ? 'pass' : 'warn',
-    message: names.slice(0, 5).join(', ') || '(empty)',
+    title: 'release/ 安装包产物（需为当前版本）',
+    status: current.length > 0 && ymlOk ? 'pass' : 'warn',
+    message: parts.join('; '),
   })
 }
 
@@ -520,8 +544,8 @@ async function main() {
   }
 
   await checkNativeGbk()
-  checkCorruptChm()
-  checkLargeChm()
+  await checkCorruptChm()
+  await checkLargeChm()
   await checkCompileUtf8()
   await checkTocScrollSync()
   checkPackagedArtifacts()

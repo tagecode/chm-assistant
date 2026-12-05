@@ -232,9 +232,34 @@ export function listAllMdPaths(nodes: ProjectTocNode[]): string[] {
 
 export function resolveMdPath(rootPath: string, relMd: string): string {
   const safe = relMd.replace(/\\/g, '/').replace(/^\/+/, '')
-  const abs = path.normalize(path.join(rootPath, safe))
-  if (!abs.startsWith(path.normalize(rootPath))) {
+  if (!safe) {
     throw new Error('非法路径')
+  }
+  const root = path.resolve(rootPath)
+  const abs = path.resolve(root, safe)
+  const rel = path.relative(root, abs)
+  // 用 path.relative 判越界：'..' 前缀与绝对路径都视为逃逸（startsWith 会放过 app-evil/x.md）。
+  if (
+    rel === '' ||
+    rel === '..' ||
+    rel.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(rel)
+  ) {
+    throw new Error('非法路径')
+  }
+  // 目标已存在时再按真实路径校验一次，挡住符号链接指向项目外。
+  if (fs.existsSync(abs)) {
+    const realRoot = fs.realpathSync.native(root)
+    const realAbs = fs.realpathSync.native(abs)
+    const realRel = path.relative(realRoot, realAbs)
+    if (
+      realRel === '' ||
+      realRel === '..' ||
+      realRel.startsWith(`..${path.sep}`) ||
+      path.isAbsolute(realRel)
+    ) {
+      throw new Error('非法路径')
+    }
   }
   return abs
 }

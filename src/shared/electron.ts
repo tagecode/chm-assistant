@@ -121,6 +121,25 @@ export type SetCompileTempDirResult =
 export type ReaderSidePanel = 'toc' | 'index' | 'search' | 'bookmarks'
 export type ReaderWidthMode = 'fit' | 'full'
 
+/** 打开 CHM 的阶段（用于进度提示） */
+export type ChmOpenPhase =
+  | 'opening'
+  | 'listing'
+  | 'toc'
+  | 'index'
+  | 'titles'
+  | 'ready'
+
+export interface ChmSearchProgress {
+  sessionId: string
+  scanned: number
+  total: number
+}
+
+export type SetChmSessionEncodingResult =
+  | { ok: true; encoding: string }
+  | { ok: false; message: string }
+
 export interface PersistedReaderTab {
   kind: 'reader'
   id: string
@@ -182,6 +201,17 @@ export interface ElectronApi {
   ) => Promise<{ ok: boolean; error?: string }>
   openChmSession: (filePath: string) => Promise<ChmOpenResult>
   closeChmSession: (sessionId: string) => Promise<void>
+  /** 当前会话生效的正文编码（会话覆盖 → 按文件记忆 → 全局默认） */
+  getChmSessionEncoding: (sessionId: string) => Promise<string>
+  /** 设置会话正文编码；会同时按文件记忆，并触发正文重载 */
+  setChmSessionEncoding: (
+    sessionId: string,
+    encoding: string,
+  ) => Promise<SetChmSessionEncodingResult>
+  /** 打开 CHM 的阶段进度（主进程广播） */
+  onChmOpenProgress: (handler: (phase: ChmOpenPhase, filePath: string) => void) => () => void
+  /** 全文搜索进度（主进程广播） */
+  onChmSearchProgress: (handler: (progress: ChmSearchProgress) => void) => () => void
   /** 编译前关闭占用该路径的阅读标签（主进程广播） */
   onCloseChmForPath: (handler: (filePath: string) => void) => () => void
   searchChmSession: (

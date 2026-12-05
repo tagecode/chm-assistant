@@ -1,3 +1,5 @@
+import { FIND_HOTKEY_CHANNEL } from '../src/shared/find'
+
 /** 注入 CHM HTML 页面，供父窗口 postMessage 触发页内查找与高亮。 */
 export const CHM_FIND_BRIDGE_STYLE = `<style id="chm-assistant-find-style">
 ::highlight(chm-find-all) {
@@ -24,6 +26,26 @@ mark.chm-assistant-find-active {
 export const CHM_FIND_BRIDGE_SCRIPT = `<script id="chm-assistant-find-bridge">(function () {
   if (window.__chmAssistantFindBridge) return
   window.__chmAssistantFindBridge = true
+
+  function notifyFindHotkey(kind) {
+    try {
+      window.parent.postMessage({ channel: '${FIND_HOTKEY_CHANNEL}', kind: kind }, '*')
+    } catch (err) {
+      /* 父窗口已卸载时忽略 */
+    }
+  }
+
+  // 焦点在 CHM iframe 内时父窗口收不到 Ctrl/Cmd+F，这里在捕获阶段拦下并转发。
+  window.addEventListener('keydown', function (event) {
+    var key = event && event.key
+    if (!key) return
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && (key === 'f' || key === 'F')) {
+      event.preventDefault()
+      notifyFindHotkey('open')
+      return
+    }
+    if (key === 'Escape' || key === 'Esc') notifyFindHotkey('close')
+  }, true)
 
   var state = { query: '', index: -1, matches: [] }
 

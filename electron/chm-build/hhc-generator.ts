@@ -60,3 +60,43 @@ ${body || '<UL></UL>'}
 `
 }
 
+function collectMdPaths(nodes: ProjectTocNode[], out: string[] = []): string[] {
+  for (const node of nodes) {
+    if (node.mdPath) {
+      out.push(node.mdPath)
+    }
+    if (node.children?.length) {
+      collectMdPaths(node.children, out)
+    }
+  }
+  return out
+}
+
+/**
+ * 生成 .hhc 并返回「行号 → 源 Markdown」映射。
+ * chmcmd/hhc 报错的是模板行号，用它才能跳到真正出错的 md。
+ */
+export function generateHhcWithLineMap(
+  toc: ProjectTocNode[],
+  mdToHtmlRel: (mdPath: string) => string,
+  opts?: { metaCharset?: string },
+): { text: string; lineMap: Map<number, string> } {
+  const text = generateHhc(toc, mdToHtmlRel, opts)
+  const htmlToMd = new Map<string, string>()
+  for (const mdPath of collectMdPaths(toc)) {
+    htmlToMd.set(escapeHtml(mdToHtmlRel(mdPath)), mdPath)
+  }
+  const lineMap = new Map<number, string>()
+  text.split('\n').forEach((lineText, index) => {
+    const match = lineText.match(/<param name="Local" value="([^"]*)">/)
+    if (!match) {
+      return
+    }
+    const mdPath = htmlToMd.get(match[1] ?? '')
+    if (mdPath) {
+      lineMap.set(index + 1, mdPath)
+    }
+  })
+  return { text, lineMap }
+}
+

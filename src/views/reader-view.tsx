@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ChevronLeft, ChevronRight, Copy, Minus, Plus, Search, X } from 'lucide-react'
 
 import { useAppDialog } from '@/components/app-dialog'
 import { Button } from '@/components/ui/button'
 import { ChmLoadingPanel } from '@/components/chm-loading-panel'
+import { HighlightedText } from '@/components/highlighted-text'
 import { Input } from '@/components/ui/input'
 import { useI18n } from '@/i18n/i18n-context'
 import type { MessageKey } from '@/i18n/zh-Hans'
@@ -17,9 +18,17 @@ import {
 import { findTocBreadcrumb } from '@/lib/toc-utils'
 import { cn } from '@/lib/utils'
 import type { ChmSearchHit, ChmTocItem, ReaderSidePanel, ReaderWidthMode } from '@/shared/electron'
+import { FIND_HOTKEY_CHANNEL, type FindHotkeyMessage } from '@/shared/find'
 import type { ReaderUiState, WorkspaceTab } from '@/types/workspace'
 
 const SIDE_PANELS: ReaderSidePanel[] = ['toc', 'index', 'search', 'bookmarks']
+
+const ENCODING_OPTIONS: { value: string; labelKey: MessageKey }[] = [
+  { value: 'auto', labelKey: 'reader.encoding.auto' },
+  { value: 'utf-8', labelKey: 'reader.encoding.utf8' },
+  { value: 'gb18030', labelKey: 'reader.encoding.gb18030' },
+  { value: 'cp950', labelKey: 'reader.encoding.cp950' },
+]
 
 function clampZoom(n: number) {
   return Math.min(500, Math.max(25, n))
@@ -37,36 +46,62 @@ function defaultReaderUi(tab: WorkspaceTab & { kind: 'reader' }) {
   )
 }
 
+type TocRow = { item: ChmTocItem; depth: number; key: string }
+
+const TOC_CHUNK_SIZE = 300
+
+function flattenTocRows(
+  items: ChmTocItem[],
+  depth: number,
+  prefix: string,
+  out: TocRow[],
+): void {
+  items.forEach((item, idx) => {
+    const key = `${prefix}.${idx}`
+    out.push({ item, depth, key })
+    if (item.children?.length) {
+      flattenTocRows(item.children, depth + 1, key, out)
+    }
+  })
+}
+
 function TocTree({
   items,
-  depth,
   currentPath,
   currentFragment,
   scrollSyncAnchor,
+  moreLabel,
   onPick,
 }: {
   items: ChmTocItem[]
-  depth: number
   currentPath: string
   currentFragment: string
   scrollSyncAnchor: string | null
+  moreLabel: string
   onPick: (item: ChmTocItem) => void
 }) {
+  const [limit, setLimit] = useState(TOC_CHUNK_SIZE)
+  const rows = useMemo(() => {
+    const out: TocRow[] = []
+    flattenTocRows(items, 0, 'toc', out)
+    return out
+  }, [items])
+
+  useEffect(() => {
+    setLimit(TOC_CHUNK_SIZE)
+  }, [items])
+
+  const visible = rows.slice(0, limit)
   return (
-    <ul
-      className={cn(
-        'space-y-0.5',
-        depth > 0 && 'ml-2 border-l border-border/50 pl-2',
-      )}
-    >
-      {items.map((item, idx) => {
+    <ul className="space-y-0.5">
+      {visible.map(({ item, depth, key }) => {
         const active =
           Boolean(item.path) &&
           item.path === currentPath &&
           ((item.fragment ?? '') === (currentFragment || '') ||
             (Boolean(scrollSyncAnchor) && (item.fragment ?? '') === scrollSyncAnchor))
         return (
-          <li key={`${depth}-${idx}-${item.path}-${item.title}`}>
+          <li key={key} style={{ paddingLeft: depth * 12 }}>
             {item.path ? (
               <button
                 type="button"
@@ -85,19 +120,22 @@ function TocTree({
                 {item.title}
               </span>
             )}
-            {item.children?.length ? (
-              <TocTree
-                items={item.children}
-                depth={depth + 1}
-                currentPath={currentPath}
-                currentFragment={currentFragment}
-                scrollSyncAnchor={scrollSyncAnchor}
-                onPick={onPick}
-              />
-            ) : null}
           </li>
         )
       })}
+      {rows.length > limit ? (
+        <li>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 w-full text-xs text-muted-foreground"
+            onClick={() => setLimit((n) => n + TOC_CHUNK_SIZE)}
+          >
+            {moreLabel}
+          </Button>
+        </li>
+      ) : null}
     </ul>
   )
 }
@@ -189,6 +227,7 @@ function SearchPanel({
   setSearchQuery,
   searchBusy,
   searchHits,
+  searchProgress,
   runFullSearch,
   openSearchHit,
 }: {
@@ -197,6 +236,7 @@ function SearchPanel({
   setSearchQuery: (s: string) => void
   searchBusy: boolean
   searchHits: ChmSearchHit[]
+  searchProgress: { scanned: number; total: number } | null
   runFullSearch: () => void
   openSearchHit: (hit: ChmSearchHit) => void
 }) {
@@ -210,7 +250,13 @@ function SearchPanel({
         runFullSearch={runFullSearch}
       />
       {searchBusy ? (
-        <p className="text-xs text-muted-foreground">{t('reader.searchScanning')}</p>
+        <p className="text-xs text-muted-foreground">
+          {searchProgress
+            ? t('reader.searchProgress')
+                .replace('{scanned}', String(searchProgress.scanned))
+                .replace('{total}', String(searchProgress.total))
+            : t('reader.searchScanning')}
+        </p>
       ) : searchHits.length === 0 ? (
         <p className="text-xs text-muted-foreground">{t('reader.searchEmpty')}</p>
       ) : (
@@ -222,9 +268,11 @@ function SearchPanel({
                 className="w-full rounded-md border border-border/50 px-2 py-2 text-left transition hover:bg-muted/50"
                 onClick={() => openSearchHit(hit)}
               >
-                <p className="text-xs font-medium">{hit.title}</p>
+                <p className="text-xs font-medium">
+                  <HighlightedText text={hit.title} query={searchQuery} />
+                </p>
                 <p className="mt-1 line-clamp-2 text-[11px] text-muted-foreground">
-                  {hit.snippet}
+                  <HighlightedText text={hit.snippet} query={searchQuery} />
                 </p>
               </button>
             </li>
@@ -294,6 +342,8 @@ export function ReaderView({
   const [currentFragment, setCurrentFragment] = useState(initial.currentFragment ?? '')
   const [zoomPercent, setZoomPercent] = useState(initial.zoomPercent)
   const [widthMode, setWidthMode] = useState<ReaderWidthMode>(initial.widthMode)
+  /** 当前会话生效的正文编码（会话覆盖 → 按文件记忆 → 全局默认） */
+  const [encoding, setEncoding] = useState(readerEncoding)
 
   const [findOpen, setFindOpen] = useState(false)
   const [findQuery, setFindQuery] = useState('')
@@ -302,6 +352,10 @@ export function ReaderView({
   const [searchQuery, setSearchQuery] = useState('')
   const [searchBusy, setSearchBusy] = useState(false)
   const [searchHits, setSearchHits] = useState<ChmSearchHit[]>([])
+  const [searchProgress, setSearchProgress] = useState<{
+    scanned: number
+    total: number
+  } | null>(null)
   const [pendingFind, setPendingFind] = useState<string | null>(null)
   const searchSeqRef = useRef(0)
   const [pageLoading, setPageLoading] = useState(true)
@@ -335,6 +389,46 @@ export function ReaderView({
     setWidthMode(ui.widthMode)
     setPageLoading(true)
     initialPageReadyRef.current = false
+  }, [tab.sessionId])
+
+  // 会话编码：优先使用该 CHM 记住的编码，避免每次打开都要手动切换
+  useEffect(() => {
+    let cancelled = false
+    const api = window.electronAPI
+    if (!api) {
+      setEncoding(readerEncoding)
+      return
+    }
+    void api.getChmSessionEncoding(tab.sessionId).then((value) => {
+      if (!cancelled && value) {
+        setEncoding(value)
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [tab.sessionId, readerEncoding])
+
+  const changeEncoding = useCallback(
+    async (next: string) => {
+      const api = window.electronAPI
+      if (!api) return
+      const res = await api.setChmSessionEncoding(tab.sessionId, next)
+      if (res.ok) {
+        setEncoding(next)
+      }
+    },
+    [tab.sessionId],
+  )
+
+  useEffect(() => {
+    const api = window.electronAPI
+    if (!api) return
+    return api.onChmSearchProgress((progress) => {
+      if (progress.sessionId === tab.sessionId) {
+        setSearchProgress({ scanned: progress.scanned, total: progress.total })
+      }
+    })
   }, [tab.sessionId])
 
   const frameSrc = buildChmPageUrl(tab.sessionId, currentPath, currentFragment || undefined)
@@ -441,6 +535,24 @@ export function ReaderView({
     return () => window.removeEventListener('keydown', onKey)
   }, [findOpen])
 
+  // 焦点在 CHM iframe 内时由注入脚本转发 Ctrl/Cmd+F（Escape 关闭查找栏）。
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as FindHotkeyMessage | null
+      if (!data || data.channel !== FIND_HOTKEY_CHANNEL) return
+      const frame = iframeRef.current
+      if (!frame || event.source !== frame.contentWindow) return
+      if (data.kind === 'open') {
+        setFindOpen(true)
+        window.setTimeout(() => findInputRef.current?.focus(), 0)
+        return
+      }
+      if (data.kind === 'close') setFindOpen(false)
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [])
+
   useEffect(() => {
     if (!findOpen) return
     const q = findQuery.trim()
@@ -474,6 +586,7 @@ export function ReaderView({
     const seq = ++searchSeqRef.current
     setSearchBusy(true)
     setSearchHits([])
+    setSearchProgress(null)
     try {
       const hits = await window.electronAPI.searchChmSession(tab.sessionId, q)
       if (seq !== searchSeqRef.current) return
@@ -481,6 +594,7 @@ export function ReaderView({
     } finally {
       if (seq === searchSeqRef.current) {
         setSearchBusy(false)
+        setSearchProgress(null)
       }
     }
   }, [searchQuery, tab.sessionId])
@@ -489,6 +603,7 @@ export function ReaderView({
     searchSeqRef.current += 1
     setSearchBusy(false)
     setSearchHits([])
+    setSearchProgress(null)
   }, [tab.sessionId])
 
   const openSearchHit = useCallback(
@@ -636,6 +751,19 @@ export function ReaderView({
           <Copy className="size-3.5" />
           {t('reader.copy')}
         </Button>
+        <select
+          aria-label={t('reader.encoding')}
+          title={t('reader.encoding')}
+          className="h-8 rounded-md border border-input bg-background px-1.5 text-xs text-muted-foreground"
+          value={encoding}
+          onChange={(e) => void changeEncoding(e.target.value)}
+        >
+          {ENCODING_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {t(opt.labelKey)}
+            </option>
+          ))}
+        </select>
         <div className="min-w-0 flex-1 text-xs text-muted-foreground">
           {tab.chmTitle ? (
             <span className="font-medium text-foreground">{tab.chmTitle}</span>
@@ -686,10 +814,10 @@ export function ReaderView({
               ) : (
                 <TocTree
                   items={tab.toc}
-                  depth={0}
                   currentPath={currentPath}
                   currentFragment={currentFragment}
                   scrollSyncAnchor={scrollSyncAnchor}
+                  moreLabel={t('reader.tocMore')}
                   onPick={onTocPick}
                 />
               )
@@ -712,6 +840,7 @@ export function ReaderView({
                 setSearchQuery={setSearchQuery}
                 searchBusy={searchBusy}
                 searchHits={searchHits}
+                searchProgress={searchProgress}
                 runFullSearch={runFullSearch}
                 openSearchHit={openSearchHit}
               />
@@ -739,7 +868,7 @@ export function ReaderView({
               ) : null}
               <iframe
                 ref={iframeRef}
-                key={`${tab.sessionId}:${readerEncoding}:${currentPath}#${currentFragment}`}
+                key={`${tab.sessionId}:${encoding}:${currentPath}#${currentFragment}`}
                 title={t('reader.frameTitle')}
                 className={cn(
                   'min-h-0 flex-1 w-full border-0 bg-background transition-opacity duration-200',

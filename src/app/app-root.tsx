@@ -3,6 +3,7 @@ import { BookOpen, FolderKanban } from 'lucide-react'
 import type {
   AppMetadata,
   ChmOpenErrorCode,
+  ChmOpenPhase,
   LocaleMode,
   PersistedWorkspaceTab,
   RecentEntry,
@@ -39,6 +40,15 @@ const CHM_OPEN_ERR: Record<ChmOpenErrorCode, MessageKey> = {
   FS_INVALID: 'reader.error.fsInvalid',
   OPEN_FAILED: 'reader.error.openFailed',
   ENUM_FAILED: 'reader.error.enumFailed',
+}
+
+const CHM_PHASE_KEY: Record<ChmOpenPhase, MessageKey> = {
+  opening: 'reader.openingPhase.opening',
+  listing: 'reader.openingPhase.listing',
+  toc: 'reader.openingPhase.toc',
+  index: 'reader.openingPhase.index',
+  titles: 'reader.openingPhase.titles',
+  ready: 'reader.openingPhase.ready',
 }
 
 const browserMetadata: AppMetadata = {
@@ -104,6 +114,7 @@ function AppInner() {
   const [chmOpening, setChmOpening] = useState<{
     filePath: string
     waitingTabId?: string
+    phase?: ChmOpenPhase
   } | null>(null)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const composerHandles = useRef<Map<string, ComposerTabHandle>>(new Map())
@@ -191,6 +202,14 @@ function AppInner() {
     return () => mq.removeEventListener('change', onChange)
   }, [theme])
 
+  useEffect(() => {
+    const api = window.electronAPI
+    if (!api) return
+    return api.onChmOpenProgress((phase) => {
+      setChmOpening((prev) => (prev ? { ...prev, phase } : prev))
+    })
+  }, [])
+
   const refreshRecent = useCallback(async () => {
     const api = window.electronAPI
     if (!api) return
@@ -248,7 +267,7 @@ function AppInner() {
       }
 
       const displayName = filePath.split(/[/\\]/).pop() || filePath
-      setChmOpening({ filePath: displayName })
+      setChmOpening({ filePath: displayName, phase: 'opening' })
       try {
         const opened = await api.openChmSession(filePath)
         if (!opened.ok) {
@@ -261,7 +280,7 @@ function AppInner() {
 
         const tabId = crypto.randomUUID()
         chmOpeningWaitRef.current = tabId
-        setChmOpening({ filePath: displayName, waitingTabId: tabId })
+        setChmOpening((prev) => (prev ? { ...prev, waitingTabId: tabId } : prev))
 
         await api.addRecent({ type: 'chm', path: opened.path })
         await refreshRecent()
@@ -647,7 +666,7 @@ function AppInner() {
         <ChmOpeningOverlay
           fileName={chmOpening.filePath}
           title={t(chmOpening.waitingTabId ? 'reader.openingPage' : 'reader.openingChm')}
-          hint={t('reader.openingHint')}
+          hint={t(chmOpening.phase ? CHM_PHASE_KEY[chmOpening.phase] : 'reader.openingHint')}
         />
       ) : null}
     </div>

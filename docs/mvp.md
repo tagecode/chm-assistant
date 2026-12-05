@@ -152,7 +152,7 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 | 属性 | 内容 |
 |------|------|
 | 最近评估 | 2026-12-05 |
-| 评估依据 | 仓库实现 + `pnpm run test:mvp`（20 通过 / 0 失败 / 1 跳过，跳过为超大 CHM 人工项） |
+| 评估依据 | 仓库实现 + `pnpm run test:mvp`（26 通过 / 0 失败 / 1 跳过，跳过为超大 CHM 人工项；2026-12-05 复核修复见 §11.11、§11.12） |
 | 范围 | §1～§7（不含 §8 Post-MVP） |
 
 ### 11.1 状态图例
@@ -171,18 +171,18 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 
 | 章节 | 条目数 | ✅ | 🟡 | ❌ | ⚠️ | 章节完成度（粗估） |
 |------|--------|----|----|----|----|-------------------|
-| §1 工程与架构 | 8 | 5 | 3 | 0 | 0 | ~85% |
+| §1 工程与架构 | 8 | 6 | 2 | 0 | 0 | ~90% |
 | §2 国际化与设置 | 6 | 5 | 1 | 0 | 0 | ~92% |
 | §3 统一入口与工作区 | 5 | 4 | 1 | 0 | 0 | ~90% |
 | §4 CHM 阅读器 | 8 | 8 | 0 | 0 | 0 | ~100% |
-| §5 搜索与会话 | 7 | 5 | 1 | 1 | 0 | P0 100%；含 *MVP-S* ~85% |
-| §6 Markdown 创作 | 12 | 11 | 1 | 0 | 0 | ~97% |
-| §7 测试与验收 | 5 | 2 | 2 | 0 | 1 | 自动化 19/0/1 通过；人工签核待完成 |
-| **合计（§1～§7）** | **51** | **40** | **9** | **1** | **1** | **功能实现约 96%～97%；§7 人工签核未闭环** |
+| §5 搜索与会话 | 7 | 7 | 0 | 0 | 0 | ~100% |
+| §6 Markdown 创作 | 12 | 12 | 0 | 0 | 0 | ~100%（6.2 `.hhc` 即时同步仍缺，备注见下） |
+| §7 测试与验收 | 5 | 2 | 2 | 0 | 1 | 自动化 26/0/1 通过；人工签核待完成 |
+| **合计（§1～§7）** | **51** | **44** | **6** | **0** | **1** | **按条目自评约 87%；⚠️ 与 🟡 过半折算约 88%。2026-12-05 已修 4 个 P0（§11.11）并完成 P1/P2 共 6 项（§11.12），剩余缺口集中在 §1.5 错误信息脱敏、§1.7 Monaco 按需加载、§6.2 `.hhc` 即时同步与 §7 人工签核** |
 
-**里程碑粗估**：M1 阅读 ~100% · M2 搜索/会话 P0 100%（*MVP-S* 5.6 真实进度未做） · M3 创作/编译 ~97%。
+**里程碑粗估**：M1 阅读 ~100% · M2 搜索/会话 ~100%（5.6 真实进度已补） · M3 创作/编译 ~100%（6.2 `.hhc` 即时同步仍缺）。
 
-**发布建议**：主链路可演示；`test:mvp` 20/0/1 通过（2026-12-05，win32-x64；GBK 打开/目录/正文/全文搜索/页内关键词与目录滚动同步均自动通过）。请按 [mvp-acceptance-signoff.md](./mvp-acceptance-signoff.md) 完成 §7 人工签核后再标「MVP 可发布」。
+**发布建议**：主链路可演示；`test:mvp` 26/0/1 通过（2026-12-05，win32-x64；GBK 打开/目录/正文/全文搜索/页内关键词、目录滚动同步、编译中文闭环均自动通过）。2026-12-05 已修复 4 个 P0（§11.11）、完成 P1/P2 共 6 项（§11.12），并产出可启动的 v0.2.0 安装包。请按 [mvp-acceptance-signoff.md](./mvp-acceptance-signoff.md) 完成 §7 人工签核后再标「MVP 可发布」。
 
 ### 11.3 §1 工程与架构
 
@@ -192,10 +192,10 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 | 1.2 | ✅ | | shadcn/ui；浅色/深色/护眼（`sepia`） |
 | 1.3 | ✅ | | CHMLib vendoring；`native:rebuild` |
 | 1.4 | ✅ | | `chm_addon.node`；打开/枚举/读对象 |
-| 1.5 | 🟡 | | IPC + 错误码；`resolveMdPath` 防穿越；非全面路径白名单审计 |
-| 1.6 | 🟡 | | `chm:` 协议 CSP + iframe sandbox；RD-07 独立策略文档仍弱 |
+| 1.5 | 🟡 | | IPC + 错误码；`resolveMdPath` 已改为 `path.relative` + `isAbsolute` 判越界并对已存在文件做 realpath 校验（堵住兄弟目录前缀逃逸与符号链接）；所有 IPC 经 `registerHandler` 只接受主窗口主框架（`UNTRUSTED_IPC_SENDER`）；剩余缺口：错误信息仍可能含绝对路径，未做全面路径白名单审计 |
+| 1.6 | ✅ | | 新增 [rd-07-iframe-sandbox.md](./rd-07-iframe-sandbox.md)（信任层级、iframe sandbox、`chm:` CSP、注入桥、IPC 边界、已知限制）；构建期注入应用外壳 CSP（`script-src 'self'`，不含 unsafe-eval）；`BrowserWindow` 启用 `sandbox: true` |
 | 1.7 | 🟡 | | Monaco `lazy`；进入创作标签仍会加载 Monaco |
-| 1.8 | ✅ | | `public/NOTICES.md`；关于页「打开 NOTICES」调用 `app:open-notices` |
+| 1.8 | ✅ | | `public/NOTICES.md`；关于页「打开 NOTICES」调用 `app:open-notices`。打包后经 `extraResources` 复制到 `resources/NOTICES.md`（asar 内文件 `shell.openPath` 打不开） |
 
 ### 11.4 §2 国际化与设置
 
@@ -226,7 +226,7 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 | 4.2 | ✅ | | `.hhc` / `.hhk`；导航与正文同解码链 |
 | 4.3 | ✅ | | 前进/后退、面包屑 |
 | 4.4 | ✅ | | 沙盒 iframe + `chm://` |
-| 4.5 | ✅ | | charset + 启发式 + 设置覆盖 |
+| 4.5 | ✅ | | charset + 启发式 + 设置覆盖；正文与 `.hhc/.hhk` 导航共用同一套解码（UTF-16 → 显式 meta → 多候选打分，含 UTF-8 合法性加分与乱码惩罚）；支持按文件记忆编码（会话覆盖 → 按文件 → 全局默认），阅读器工具栏可切换并即时刷新正文 |
 | 4.6 | ✅ | | 工具栏「复制」：优先选区，否则经 RD-08 解码链取页面纯文本 |
 | 4.7 | ✅ | | 缩放 25%～500%、宽度模式、会话持久化 |
 | 4.8 | ✅ | | 主题与阅读样式、IF-01 联动 |
@@ -236,26 +236,26 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 | 序号 | 状态 | 负责人 | 备注 |
 |------|------|--------|------|
 | 5.1 | ✅ | | `searchChmSession` 线性扫描 + 摘要 |
-| 5.2 | ✅ | | Ctrl/Cmd+F 页内查找 |
+| 5.2 | ✅ | | Ctrl/Cmd+F 页内查找；2026-12-05 修复焦点在 `chm:` iframe 内时热键失效：注入桥捕获 keydown 并 postMessage 转发，父窗口打开查找框 |
 | 5.3 | ✅ | | 冷启动恢复标签与阅读 UI 状态 |
-| 5.4 | 🟡 | *MVP-S* | 点击命中 → 进入页 → `pendingFind` → find bridge 高亮（RD-12 大半已实现）；**搜索结果列表项本身无关键词着色** |
+| 5.4 | ✅ | | `HighlightedText` 对搜索结果标题与摘要按查询词着色（大小写不敏感、多命中 `<mark>`），点击命中仍走 `pendingFind` 进入页并调用 find bridge 二遍高亮 |
 | 5.5 | ✅ | *MVP-S* | 滚动同步桥注入 + 父窗口 `scrollSyncAnchor` 高亮；`test:mvp` `5.5.toc-scroll-sync` 自动验证（滚动→回报激活锚点） |
-| 5.6 | ❌ | *MVP-S* | `ChmLoadingPanel` 为动画占位，无真实进度/惰性加载 |
+| 5.6 | ✅ | *MVP-S* | 打开 CHM 分阶段进度（读取/枚举/目录/索引/标题）经 `chm:open-progress` 上报；全文搜索每 12 页回报 `chm:search-progress`（已扫/总页数）；目录树分块渲染（每批 300 节点，可「加载更多」） |
 | 5.7 | ✅ | | `test:mvp` 7.1 自动覆盖：GBK 样例打开/目录/正文/全文搜索均通过（`CHM_ASSISTANT_GBK_SAMPLE` 已由内置 fixture 满足） |
 
 ### 11.8 §6 Markdown 创作与编译
 
 | 序号 | 状态 | 负责人 | 备注 |
 |------|------|--------|------|
-| 6.1 | ✅ | | Monaco + UTF-8 无 BOM 读写 |
-| 6.2 | ✅ | | 树展示、新建/重命名/删除；**拖拽排序**（同级/移入文件夹，同步 `.chmproj`） |
+| 6.1 | ✅ | | Monaco 本地打包（`monaco-bundle` + 内联 editor worker，不依赖 jsdelivr CDN，离线可用）；UTF-8 无 BOM 读写 |
+| 6.2 | ✅ | | 树展示、新建/重命名/删除；**拖拽排序**（同级/移入文件夹，落盘 `.chmproj`；`.hhc` 编译时生成，不随拖拽即时同步） |
 | 6.3 | ✅ | | 元数据 + `.chmproj` |
 | 6.4 | ✅ | | 资源导入、编译打包、缺失日志 |
 | 6.5 | ✅ | | markdown-it + UTF-8 HTML |
 | 6.6 | ✅ | | `.hhp` / `.hhc` / `.hhk` 生成 |
 | 6.7 | ✅ | | 外部编译器；[compiler-setup.md](./compiler-setup.md) 务实路线 |
 | 6.8 | ✅ | | 编译后内置阅读器打开（可关） |
-| 6.9 | 🟡 | | 编译日志流、错误高亮、行号→Monaco 跳转齐全；仅缺细粒度进度条 |
+| 6.9 | ✅ | | 编译器输出按行实时回调（`runChmCompiler({ onLine })`），创作页日志逐行追加且编译结束不再整段覆盖；`.hhc/.hhk` 生成时记录行号→md 映射，`toc.hhc(12)` 类报错可跳到真正出错的 Markdown（无精确行号时跳文件首行）；错误高亮与点击跳转保留 |
 | 6.10 | ✅ | | `test:mvp` 自动闭环：编译→内置阅读器打开→正文中文无乱码（7.2） |
 | 6.11 | ✅ | | 新建/打开/最近项目 |
 | 6.12 | ✅ | | `compilers:stage`、`extraResources`；Windows 已内置 chmcmd（GPL-2，NOTICES 声明） |
@@ -268,16 +268,43 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 | 7.2 | ✅ | | `test:mvp` 自动通过：UTF-8 无 BOM + 编译 + 产物中文（已装 chmcmd/hhc） |
 | 7.3 | ⚠️ | | 核心 i18n key 三语自动（`static.i18n.core` 通过）；界面路径人工表未签核 |
 | 7.4 | 🟡 | | 损坏样例自动通过；超大样例（人工）缺 `CHM_ASSISTANT_LARGE_SAMPLE` |
-| 7.5 | 🟡 | | CI `release.yml`：mac x64+arm64、linux x64+arm64、win x64；win-x64 安装包已产出并自动检测通过；mac/linux 构建未人工安装验证 |
+| 7.5 | 🟡 | | 校验改为「产物版本号 = 当前版本 + `latest.yml` version 一致」，v0.1.0 旧产物不再假通过；v0.2.0 NSIS + portable 已产出并实测启动（win-x64）；mac/linux 未人工安装验证 |
 
 ### 11.10 建议优先补齐（发版前）
 
-1. **§7 人工签核**：`test:mvp` 已于 2026-12-05 在 win32-x64 上 20/0/1 通过（跳过为超大 CHM 人工项）。自动化基线已写入 [mvp-acceptance-signoff.md](./mvp-acceptance-signoff.md)，7.1～7.5 的界面与安装包勾选仍待人工完成。
+1. **§7 人工签核**：`test:mvp` 已于 2026-12-05 在 win32-x64 上 26/0/1 通过（跳过为超大 CHM 人工项）。自动化基线已写入 [mvp-acceptance-signoff.md](./mvp-acceptance-signoff.md)，7.1～7.5 的界面与安装包勾选仍待人工完成。
 2. **超大样例（7.4.large）**：设置 `CHM_ASSISTANT_LARGE_SAMPLE` 解锁最后一项自动用例。
 3. **§7.5**：mac / linux 安装包构建后人工安装验证（win-x64 NSIS 已通过自动检测）。
-4. （可选）**§5.4** 搜索结果列表关键词高亮、**§5.6** 真实进度、**§1.6/1.7** 沙盒策略文档化与 Monaco 按需加载收紧。
+4. （可选）**§6.2** `.hhc` 拖拽即时同步、**§1.7** Monaco 进一步按需加载（当前进入创作标签即加载 monaco-bundle 动态 chunk）。
 
-*MVP-S（5.4、5.6）与 §8 Post-MVP 不阻塞最小发布，按排期迭代。*
+*P1/P2 已完成的 5.4、5.6、4.5、6.9、1.6 不再列为待补；§8 Post-MVP 按排期迭代。*
+
+### 11.11 2026-12-05 复核修复记录
+
+本次按「主链路是否真的可用」复核 §1～§7，修复 4 个 P0，并补 2 项自动检查：
+
+| 编号 | 问题 | 修复 | 验证 |
+|------|------|------|------|
+| P0-1 | 焦点在 `chm:` iframe 内时 Ctrl/Cmd+F 无效（父窗口监听 + Edit 菜单无 Find 加速键） | 注入桥捕获 keydown → `postMessage`（`chm-assistant-find-hotkey`）→ 父窗口校验 `event.source` 后打开查找框并聚焦；Esc 转发关闭 | `tests/unit/find-hotkey.test.ts`（4 用例）+ bridge 注入幂等性 |
+| P0-2 | 创作编辑器 Monaco 走 `cdn.jsdelivr.net`，离线/被墙时编辑器空白 | 新增 `src/components/composer/monaco-bundle.tsx`：本地 `monaco-editor`（editor.api + editor.all + markdown），worker `?worker&inline`（file:// 下独立 worker 文件会被 Chromium 拒绝），`loader.config({ monaco })` | `static.monaco.local`；产物 `monaco-bundle-*.js` 3.94 MB；打包态 CDP 实测 chunk 可加载、worker 可构造 |
+| P0-3 | 打包后「打开 NOTICES」指向 asar 内文件，`shell.openPath` 打不开 | `extraResources` 复制 `public/NOTICES.md` → `resources/NOTICES.md`；主进程优先读 `process.resourcesPath` | `static.notices.packaged`；`release/win-unpacked/resources/NOTICES.md` 存在 |
+| P0-4 | `7.5.packaged` 只看 `release/` 下任意 `.exe`，v0.1.0 旧产物也让检查通过 | 校验文件名版本 = `package.json` version 且 `latest.yml` version 一致；重新 `dist:win` 产出 v0.2.0 | `test:mvp` 7.5 通过（26/0/1）；win-unpacked 实测可启动 |
+
+**P1/P2 完成后仍待处理的真实缺口**：§1.5 错误信息脱敏与全面路径白名单、§1.7 Monaco 进入创作标签即加载、§6.2 `.hhc` 不随拖拽同步；§7 人工签核与 mac/linux 安装包验证。
+
+### 11.12 2026-12-05 P1/P2 完成记录
+
+在 §11.11 之后继续按优先级清单完成 P1 四项与 P2 两项，`test:mvp` 由 22 项升至 **26 通过 / 0 失败 / 1 跳过**：
+
+| 编号 | 问题 | 修复 | 验证 |
+|------|------|------|------|
+| P1-⑤ | 正文 `auto` 只按「meta / UTF-8 合法 / 高字节占比」猜，与 `.hhc/.hhk` 的多候选打分是两套算法；无按文件记忆，改编码后目录不重解码 | `transcodeBuffer` 统一委托 `decodeChmString`（UTF-16 → 显式 meta → 候选打分，新增 UTF-8 合法性加分与假名/韩文/扩展区乱码惩罚）；新增 `electron/reader-encoding.ts`（会话覆盖 → `readerEncodingByFile` → 全局默认）；新增 `chm:get/set-session-encoding`；阅读器工具栏编码下拉框切换后即时刷新正文 | `tests/unit/reader-encoding.test.ts`（4）+ `chm-decode` 新增无 meta GBK 用例 + `static.reader.encoding-memory` |
+| P1-⑥ | 编译器 stdout/stderr 全量缓冲、退出后才回放；`.hhc` 报错行号被硬套到 `.md` 同行 | `runChmCompiler({ onLine })` 按行流式回调；`compile-project` 逐行 emit；`generateHhcWithLineMap`/`generateHhkWithLineMap` 生成行号→md 映射，`parseCompilerLogLine` 按模板名回填 `sourcePath` 并去掉误导行号；创作页日志不再整段覆盖，无精确行号时跳文件首行 | `tests/unit/compile.test.ts` 新增映射用例；`static.compile.streaming`；`test:mvp` 7.2 编译闭环通过 |
+| P1-⑦ | 打开大 CHM 只有不确定进度条；目录树一次性递归渲染 | `chm:open-session` 分阶段（读取/枚举/目录/索引/标题）上报 `chm:open-progress`；目录树扁平化分块（每批 300 节点 + 加载更多） | 打开遮罩文案随阶段变化；`test:mvp` 7.1 打开链路通过 |
+| P1-⑧ | 搜索结果列表项无关键词着色 | 新增 `src/lib/highlight.ts` + `src/components/highlighted-text.tsx`，标题与摘要多命中 `<mark>` 高亮 | `tests/unit/highlight.test.ts`（3） |
+| P2-⑨ | RD-07 沙盒策略无独立文档 | 新增 [rd-07-iframe-sandbox.md](./rd-07-iframe-sandbox.md)（信任层级、iframe sandbox、协议 CSP、注入桥、IPC/路径边界、已知限制、变更检查清单） | 文档评审 |
+| P2-⑩ | `resolveMdPath` 前缀比较放过兄弟目录；IPC 无 sender 校验；外壳无 CSP、渲染进程未 sandbox | `path.relative` + `isAbsolute` 判越界并对已存在文件做 realpath；`registerHandler` 只接受主窗口主框架（`UNTRUSTED_IPC_SENDER`）；构建期注入外壳 CSP（`script-src 'self'`）；`BrowserWindow { sandbox: true }` | `static.security.guards`、`static.app.csp`；`pnpm run test:e2e` 5 通过；`test:mvp` 全绿 |
+
 
 ---
 

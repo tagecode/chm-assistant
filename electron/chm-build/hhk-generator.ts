@@ -61,3 +61,28 @@ function navHeadMeta(charset?: string): string {
   return lines.join('\n')
 }
 
+/** 生成 .hhk 并返回「行号 → 源 Markdown」映射（同 .hhc）。 */
+export function generateHhkWithLineMap(
+  toc: ProjectTocNode[],
+  mdToHtmlRel: (mdPath: string) => string,
+  opts?: { metaCharset?: string },
+): { text: string; lineMap: Map<number, string> } {
+  const text = generateHhk(toc, mdToHtmlRel, opts)
+  const htmlToMd = new Map<string, string>()
+  for (const entry of flatten(toc)) {
+    htmlToMd.set(escapeHtml(mdToHtmlRel(entry.mdPath)), entry.mdPath)
+  }
+  const lineMap = new Map<number, string>()
+  text.split('\n').forEach((lineText, index) => {
+    const match = lineText.match(/<param name="Local" value="([^"]*)">/)
+    if (!match) {
+      return
+    }
+    const mdPath = htmlToMd.get(match[1] ?? '')
+    if (mdPath) {
+      lineMap.set(index + 1, mdPath)
+    }
+  })
+  return { text, lineMap }
+}
+

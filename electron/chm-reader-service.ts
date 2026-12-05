@@ -1,6 +1,6 @@
 import path from 'node:path'
 
-import type { ChmOpenResult, ChmTocItem } from '../src/shared/electron'
+import type { ChmOpenPhase, ChmOpenResult, ChmTocItem } from '../src/shared/electron'
 import { pickFirstHhcPath, parseHhcToTree, type ReadChmObject } from './chm-hhc'
 import { parseHhkToEntries, pickFirstHhkPath } from './chm-hhk'
 import { normalizeChmInternalPath } from './chm-path'
@@ -84,7 +84,24 @@ function splitDefaultTopic(s: string): { file: string; fragment?: string } {
   return { file: x.slice(0, h), fragment: x.slice(h + 1) || undefined }
 }
 
-export function openChmSession(rawPath: string, readerEncodingPref = 'auto'): ChmOpenResult {
+export interface OpenChmSessionOptions {
+  /** 打开阶段回调：主进程据此向渲染进程广播进度 */
+  onPhase?: (phase: ChmOpenPhase) => void
+}
+
+const yieldToEventLoop = () => new Promise<void>((resolve) => setImmediate(resolve))
+
+export async function openChmSession(
+  rawPath: string,
+  readerEncodingPref = 'auto',
+  opts: OpenChmSessionOptions = {},
+): Promise<ChmOpenResult> {
+  const phase = async (next: ChmOpenPhase) => {
+    opts.onPhase?.(next)
+    // 让出事件循环，使进度事件能在长任务之间送达渲染进程
+    await yieldToEventLoop()
+  }
+  await phase('opening')
   const addon = getChmAddon()
   if (!addon) {
     return { ok: false, path: rawPath, code: 'NATIVE_MISSING' }
@@ -97,6 +114,7 @@ export function openChmSession(rawPath: string, readerEncodingPref = 'auto'): Ch
   if (!op.ok || !op.sessionId) {
     return { ok: false, path: resolved.path, code: 'OPEN_FAILED' }
   }
+  await phase('listing')
   const list = addon.listPaths(op.sessionId)
   if (!list.ok || !list.paths) {
     addon.closeChm(op.sessionId)
@@ -133,6 +151,7 @@ export function openChmSession(rawPath: string, readerEncodingPref = 'auto'): Ch
       hhcInternal = resolvePathInArchive(pick, paths) ?? normalizeChmInternalPath(pick)
     }
   }
+  await phase('toc')
   if (hhcInternal) {
     const hhcBuf = readObject(hhcInternal)
     if (hhcBuf) {
@@ -159,6 +178,7 @@ export function openChmSession(rawPath: string, readerEncodingPref = 'auto'): Ch
       hhkInternal = resolvePathInArchive(pick, paths) ?? normalizeChmInternalPath(pick)
     }
   }
+  await phase('index')
   if (hhkInternal) {
     const hhkBuf = readObject(hhkInternal)
     if (hhkBuf) {
@@ -193,11 +213,13 @@ export function openChmSession(rawPath: string, readerEncodingPref = 'auto'): Ch
     path.basename(resolved.path, path.extname(resolved.path))
 
   const pageTitles = new Map<string, string>()
+  await phase('titles')
   toc = enrichTocTitles(toc, readObject, readerEncodingPref, pageTitles)
   index = enrichTocTitles(index, readObject, readerEncodingPref, pageTitles)
 
   sessionRecords.set(sid, { filePath: resolved.path, paths, pageTitles })
   openSessions.add(sid)
+  await phase('ready')
   return {
     ok: true,
     path: resolved.path,

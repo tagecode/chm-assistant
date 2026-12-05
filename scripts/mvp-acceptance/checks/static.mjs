@@ -90,6 +90,130 @@ export function runStaticChecks() {
         : '缺少 NOTICES；关于页「打开 NOTICES」可能失败',
   })
 
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
+  const noticesExtra = (pkg.build?.extraResources ?? []).some(
+    (item) => item && item.to === 'NOTICES.md',
+  )
+  const mainSource = fs.readFileSync(path.join(ROOT, 'electron/main.ts'), 'utf8')
+  const noticesUsesResources = mainSource.includes(
+    "path.join(process.resourcesPath, 'NOTICES.md')",
+  )
+  out.push({
+    id: 'static.notices.packaged',
+    title: '打包后 NOTICES.md 可打开（extraResources + resourcesPath）',
+    status: noticesExtra && noticesUsesResources ? 'pass' : 'fail',
+    message:
+      noticesExtra && noticesUsesResources
+        ? 'resources/NOTICES.md'
+        : '需在 build.extraResources 注册 NOTICES.md，并在 app:open-notices 优先读取 resourcesPath',
+  })
+
+  const composerEditorSource = fs.readFileSync(
+    path.join(ROOT, 'src/components/composer/composer-editor.tsx'),
+    'utf8',
+  )
+  const monacoBundleSource = fs.readFileSync(
+    path.join(ROOT, 'src/components/composer/monaco-bundle.tsx'),
+    'utf8',
+  )
+  const assetsDir = path.join(ROOT, 'dist/assets')
+  const assets = fs.existsSync(assetsDir) ? fs.readdirSync(assetsDir) : []
+  const monacoLocal =
+    composerEditorSource.includes("import('./monaco-bundle')") &&
+    !composerEditorSource.includes("import('@monaco-editor/react')") &&
+    monacoBundleSource.includes('loader.config({ monaco })') &&
+    monacoBundleSource.includes('MonacoEnvironment') &&
+    // file:// 下独立 worker 文件会被 Chromium 拒绝，必须内联
+    monacoBundleSource.includes('editor.worker?worker&inline') &&
+    assets.some((n) => /^monaco-bundle-.*\.js$/.test(n)) &&
+    !assets.some((n) => /^editor\.worker-.*\.js$/.test(n)) &&
+    !assets.some((n) => /^(ts|css|html|json)\.worker-.*\.js$/.test(n))
+  out.push({
+    id: 'static.monaco.local',
+    title: 'Monaco 本地打包（不依赖 jsdelivr CDN，worker 内联）',
+    status: monacoLocal ? 'pass' : 'fail',
+    message: monacoLocal
+      ? 'monaco-bundle + 内联 editor.worker 已打入 dist'
+      : 'composer 编辑器必须走本地 monaco-bundle（worker 需 ?worker&inline），且不要引入 ts/css/html/json 语言 worker',
+  })
+
+  const projectFsSource = fs.readFileSync(
+    path.join(ROOT, 'electron/project-fs.ts'),
+    'utf8',
+  )
+  const securityGuards =
+    projectFsSource.includes('path.relative(root, abs)') &&
+    projectFsSource.includes('path.isAbsolute(rel)') &&
+    !projectFsSource.includes('abs.startsWith(') &&
+    mainSource.includes('UNTRUSTED_IPC_SENDER')
+  out.push({
+    id: 'static.security.guards',
+    title: '路径越界防护 + IPC sender 校验',
+    status: securityGuards ? 'pass' : 'fail',
+    message: securityGuards
+      ? 'resolveMdPath 用 path.relative 判越界；IPC 只接受主窗口主框架'
+      : 'project-fs.resolveMdPath 需用 path.relative + isAbsolute，main.ts 需校验 IPC sender',
+  })
+
+  const chmTextSource = fs.readFileSync(path.join(ROOT, 'electron/chm-text.ts'), 'utf8')
+  const storeSchemaSource = fs.readFileSync(
+    path.join(ROOT, 'electron/store-schema.ts'),
+    'utf8',
+  )
+  const encodingMemory =
+    fs.existsSync(path.join(ROOT, 'electron/reader-encoding.ts')) &&
+    chmTextSource.includes(
+      "return Buffer.from(decodeChmString(buf, pref, { isHtml }), 'utf8')",
+    ) &&
+    storeSchemaSource.includes('readerEncodingByFile')
+  out.push({
+    id: 'static.reader.encoding-memory',
+    title: '正文/导航统一解码 + 按文件记忆编码',
+    status: encodingMemory ? 'pass' : 'fail',
+    message: encodingMemory
+      ? 'transcodeBuffer 复用 decodeChmString；readerEncodingByFile 持久化'
+      : '正文解码需与导航共用 decodeChmString，并用 store 记住每个文件的编码',
+  })
+
+  const compilerSource = fs.readFileSync(
+    path.join(ROOT, 'electron/chm-build/compiler.ts'),
+    'utf8',
+  )
+  const compileProjectSource = fs.readFileSync(
+    path.join(ROOT, 'electron/chm-build/compile-project.ts'),
+    'utf8',
+  )
+  const hhcSource = fs.readFileSync(
+    path.join(ROOT, 'electron/chm-build/hhc-generator.ts'),
+    'utf8',
+  )
+  const compileStreaming =
+    compilerSource.includes('onLine') &&
+    compileProjectSource.includes('onLine: emitCompilerLine') &&
+    !compileProjectSource.includes('stdout.split(/\\r?\\n/)') &&
+    hhcSource.includes('generateHhcWithLineMap')
+  out.push({
+    id: 'static.compile.streaming',
+    title: '编译日志实时流 + .hhc 行号回填 md',
+    status: compileStreaming ? 'pass' : 'fail',
+    message: compileStreaming
+      ? 'runChmCompiler(onLine) 逐行 emit；hhc/hhk 行号映射到 md'
+      : '编译器输出需按行实时回调，且 .hhc/.hhk 行号要映射回 markdown',
+  })
+
+  const viteConfigSource = fs.readFileSync(path.join(ROOT, 'vite.config.ts'), 'utf8')
+  const appCsp =
+    viteConfigSource.includes('Content-Security-Policy') &&
+    mainSource.includes('sandbox: true')
+  out.push({
+    id: 'static.app.csp',
+    title: '应用外壳 CSP + 渲染进程 sandbox',
+    status: appCsp ? 'pass' : 'fail',
+    message: appCsp
+      ? '构建产物注入 CSP meta；BrowserWindow sandbox: true'
+      : '需在 vite 构建时注入 CSP，并给 BrowserWindow 开启 sandbox',
+  })
+
   const locales = {
     'zh-Hans': path.join(ROOT, 'src/i18n/zh-Hans.ts'),
     'zh-Hant': path.join(ROOT, 'src/i18n/zh-Hant.ts'),

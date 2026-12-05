@@ -1,7 +1,13 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
 import type { CompileLogLine } from '../src/shared/project'
-import type { AppMenuAction, AppUpdateStatus, ElectronApi } from '../src/shared/electron'
+import type {
+  AppMenuAction,
+  AppUpdateStatus,
+  ChmOpenPhase,
+  ChmSearchProgress,
+  ElectronApi,
+} from '../src/shared/electron'
 
 const electronApi: ElectronApi = {
   getAppMetadata: () => ipcRenderer.invoke('app:get-metadata'),
@@ -29,6 +35,25 @@ const electronApi: ElectronApi = {
     ipcRenderer.invoke('project:create', { rootPath, title }),
   openChmSession: (filePath) => ipcRenderer.invoke('chm:open-session', filePath),
   closeChmSession: (sessionId) => ipcRenderer.invoke('chm:close-session', sessionId),
+  getChmSessionEncoding: (sessionId) =>
+    ipcRenderer.invoke('chm:get-session-encoding', sessionId),
+  setChmSessionEncoding: (sessionId, encoding) =>
+    ipcRenderer.invoke('chm:set-session-encoding', { sessionId, encoding }),
+  onChmOpenProgress: (handler) => {
+    const listener = (_e: unknown, phase: ChmOpenPhase, filePath: string) =>
+      handler(phase, filePath)
+    ipcRenderer.on('chm:open-progress', listener)
+    return () => {
+      ipcRenderer.removeListener('chm:open-progress', listener)
+    }
+  },
+  onChmSearchProgress: (handler) => {
+    const listener = (_e: unknown, progress: ChmSearchProgress) => handler(progress)
+    ipcRenderer.on('chm:search-progress', listener)
+    return () => {
+      ipcRenderer.removeListener('chm:search-progress', listener)
+    }
+  },
   onCloseChmForPath: (handler) => {
     const listener = (_e: unknown, filePath: string) => handler(filePath)
     ipcRenderer.on('chm:close-for-path', listener)

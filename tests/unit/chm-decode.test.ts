@@ -52,6 +52,12 @@ describe('CHM text decoding', () => {
     expect(decodeChmText(html, 'gb18030', true)).toContain('帮助文档')
   })
 
+  it('decodes GBK pages without a meta tag in auto mode', () => {
+    const html = iconv.encode('<html><body>帮助文档</body></html>', 'gb18030')
+    expect(decodeChmText(html, 'auto', true)).toContain('帮助文档')
+    expect(decodeChmNavText(html, 'auto')).toContain('帮助文档')
+  })
+
   it('decodes UTF-16 LE navigation written by hhc.exe', () => {
     const text = '<UL><LI>目录</LI></UL>'
     const buf = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, 'utf16le')])

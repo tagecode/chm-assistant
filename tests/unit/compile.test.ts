@@ -18,8 +18,8 @@ import {
   compilerOutputIndicatesFailure,
   pickCompilerErrorLine,
 } from '../../electron/chm-build/compiler-output'
-import { generateHhc } from '../../electron/chm-build/hhc-generator'
-import { generateHhk } from '../../electron/chm-build/hhk-generator'
+import { generateHhc, generateHhcWithLineMap } from '../../electron/chm-build/hhc-generator'
+import { generateHhk, generateHhkWithLineMap } from '../../electron/chm-build/hhk-generator'
 import {
   formatHhpInputPath,
   generateHhp,
@@ -132,6 +132,41 @@ describe('compiler output and logs', () => {
     expect(line.level).toBe('error')
     expect(line.sourcePath).toBe('docs/index.md')
     expect(line.line).toBe(12)
+  })
+
+  it('maps generated .hhc line numbers back to markdown paths', () => {
+    const toc: ProjectTocNode[] = [
+      {
+        id: '1',
+        title: 'A',
+        mdPath: 'docs/a.md',
+        children: [{ id: '2', title: '子页', mdPath: 'docs/子页.md' }],
+      },
+    ]
+    const mdToHtml = (md: string) => md.replace(/\.md$/i, '.html')
+    const { text, lineMap } = generateHhcWithLineMap(toc, mdToHtml)
+    expect(text).toBe(generateHhc(toc, mdToHtml))
+    expect([...lineMap.values()].sort()).toEqual(['docs/a.md', 'docs/子页.md'])
+
+    const targetLine =
+      text.split('\n').findIndex((line) => line.includes('docs/a.html')) + 1
+    expect(lineMap.get(targetLine)).toBe('docs/a.md')
+
+    const parsed = parseCompilerLogLine(
+      `toc.hhc(${targetLine}) : error HHC5003: cannot open`,
+      {
+        rootPath: 'D:\\proj',
+        buildDir: 'D:\\proj\\.chm-build',
+        navLineMaps: { 'toc.hhc': lineMap },
+      },
+    )
+    expect(parsed.level).toBe('error')
+    expect(parsed.sourcePath).toBe('docs/a.md')
+    expect(parsed.line).toBeUndefined()
+
+    const hhk = generateHhkWithLineMap(toc, mdToHtml)
+    expect(hhk.text).toBe(generateHhk(toc, mdToHtml))
+    expect([...hhk.lineMap.values()].sort()).toEqual(['docs/a.md', 'docs/子页.md'])
   })
 })
 
