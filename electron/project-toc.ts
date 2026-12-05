@@ -389,10 +389,8 @@ export function moveTocNode(
       return { ok: false, message: '不能移到自身或子节点内' }
     }
     targetList = targetLoc.parentList
+    // 节点在插入位置计算前已被移除，目标索引已是移除后的真实位置，无需再补偿。
     insertIndex = placement.kind === 'before' ? targetLoc.index : targetLoc.index + 1
-    if (targetList === loc.parentList && loc.index < insertIndex) {
-      insertIndex -= 1
-    }
   }
 
   targetList.splice(Math.max(0, Math.min(insertIndex, targetList.length)), 0, removed)

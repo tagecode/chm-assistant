@@ -373,7 +373,11 @@ function SearchPanel({
       ) : searchHits.length === 0 ? (
         <p className="text-xs text-muted-foreground">{t('reader.search.empty')}</p>
       ) : (
-        <ul className="space-y-2">
+        <ul
+          id="reader-search-results"
+          aria-label={t('reader.search.resultsLabel')}
+          className="space-y-2"
+        >
           <li className="text-xs text-muted-foreground" role="status" aria-live="polite">
             {t('reader.search.total', { count: searchHits.length })}
           </li>

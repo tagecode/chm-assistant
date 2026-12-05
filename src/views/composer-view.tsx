@@ -909,6 +909,7 @@ export function ComposerView({
                 <MarkdownPreviewPane
                   html={previewHtml}
                   scrollLine={showPreview ? previewScrollLine : undefined}
+                  title={t('composer.previewFrameTitle')}
                 />
               </div>
             </div>

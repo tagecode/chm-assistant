@@ -1,8 +1,17 @@
-import { useCallback, useEffect, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type MouseEvent,
+  type ReactNode,
+} from 'react'
 import { ChevronDown, ChevronRight, FilePlus, FileText, Folder, FolderPlus, Pencil, Trash2 } from 'lucide-react'
 
 import { Input } from '@/components/ui/input'
 import { useI18n } from '@/i18n/i18n-context'
+import { keyboardTocPlacement } from '@/lib/toc-move'
 import { cn } from '@/lib/utils'
 import type { ProjectTocNode, TocMovePlacement } from '@/shared/project'
 
@@ -218,6 +227,7 @@ function FolderNode({
   return (
     <div className="space-y-0.5">
       <div
+        data-toc-node-id={node.id}
         className={cn(
           'group flex w-full items-center gap-1 rounded-md px-2 py-1 text-left text-sm font-medium text-foreground/90 hover:bg-muted/50',
           dropHintClass(dropHint, node.id, 'inside'),
@@ -307,6 +317,7 @@ function TreeNode({
   if (isFile) {
     return (
       <div
+        data-toc-node-id={node.id}
         className={cn(
           'group flex w-full items-center gap-1 rounded-md px-2 py-1 text-sm transition',
           active
@@ -383,7 +394,7 @@ function TreeNode({
           onDragOver={onDragOver}
           onDragLeave={onDragLeave}
           onDrop={onDrop}
-        />
+            />
       ))}
     </FolderNode>
   )
@@ -457,6 +468,38 @@ export function ProjectTree({
     setDropHint(null)
   }
 
+  const navRef = useRef<HTMLElement | null>(null)
+
+  useEffect(() => {
+    const el = navRef.current
+    if (!el) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!onMove || !e.altKey) return
+      const direction =
+        e.key === 'ArrowUp'
+          ? 'up'
+          : e.key === 'ArrowDown'
+            ? 'down'
+            : e.key === 'ArrowRight'
+              ? 'in'
+              : e.key === 'ArrowLeft'
+                ? 'out'
+                : null
+      if (!direction) return
+      const row = (e.target as HTMLElement | null)?.closest<HTMLElement>(
+        '[data-toc-node-id]',
+      )
+      const nodeId = row?.dataset.tocNodeId
+      if (!nodeId) return
+      const placement = keyboardTocPlacement(nodes, nodeId, direction)
+      if (!placement) return
+      e.preventDefault()
+      onMove(nodeId, placement)
+    }
+    el.addEventListener('keydown', onKeyDown)
+    return () => el.removeEventListener('keydown', onKeyDown)
+  }, [nodes, onMove])
+
   const endDrag = () => {
     setDraggingId(null)
     setDropHint(null)
@@ -479,10 +522,24 @@ export function ProjectTree({
             onChange={(e) => setFilter(e.target.value)}
             placeholder={t('composer.tree.filter')}
             aria-label={t('composer.tree.filter')}
+            aria-controls="project-tree"
             className="h-7 text-xs"
+            onKeyDown={(e) => {
+              if (e.key !== 'ArrowDown') return
+              const row = document.querySelector<HTMLElement>(
+                '#project-tree [data-toc-node-id] button',
+              )
+              if (row) {
+                e.preventDefault()
+                row.focus()
+              }
+            }}
           />
         </div>
         <nav
+          ref={navRef}
+          id="project-tree"
+          aria-label={t('composer.tree.navLabel')}
           className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2"
           onDragEnd={endDrag}
         >
@@ -491,7 +548,10 @@ export function ProjectTree({
               —
             </p>
           ) : visibleNodes.length === 0 ? (
-            <p className="pointer-events-none px-2 py-4 text-center text-xs text-muted-foreground">
+            <p
+              role="status"
+              className="pointer-events-none px-2 py-4 text-center text-xs text-muted-foreground"
+            >
               {t('composer.tree.noMatch')}
             </p>
           ) : (

@@ -190,10 +190,13 @@
 | 播报区域 | 查找命中、搜索进度与结果数补充 `role="status" aria-live="polite"` | 阅读器 |
 | 深色页面图片分级 | 反色时对图片取样（16×16 canvas 平均亮度 + 透明像素 + 面积）：大面积接近纯白且无透明的图片不再还原原色（`chm-assistant-invert-image` 使 `filter: none`，在深色页里自然变暗），其余图片保持原色 | 阅读器「反色阅读」 |
 | 浮层焦点返回 | 打开设置/关于前记录 `document.activeElement`，返回或 Esc 关闭后下一帧恢复焦点到触发按钮 | 设置 / 关于 |
+| 项目树键盘移动 | `Alt+↑/↓` 在兄弟间移动、`Alt+→` 移入前一个文件夹、`Alt+←` 移出到父节点之后；同时修复 `moveTocNode` 在「移到兄弟之后」时把目标索引提前补偿导致的错位（同一缺陷也影响拖拽排序） | 创作页文件树 |
+| 焦点顺序 | 文件树筛选框按 `↓` 跳到首个命中行；树过滤空态与搜索结果列表补 `role="status"` / `aria-label` | 创作页 / 阅读器 |
+| 外部 iframe 标签 | 预览 iframe 标题改为「Markdown 预览内容」，阅读器搜索结果列表补可访问名称 | 创作页 / 阅读器 |
 
 ### 验证
 
-- `npx tsc -b`、`pnpm run lint` 0 错误；`test:unit` 88 通过、`test:integration` 8 通过、`test:e2e` 8 通过；`pnpm run build` 成功。
+- `npx tsc -b`、`pnpm run lint` 0 错误；`test:unit` 93 通过、`test:integration` 8 通过、`test:e2e` 8 通过；`pnpm run build` 成功。
 - P2 真实 Electron 冒烟：最近记录行出现「复制路径 / 在文件管理器中显示 / 从最近记录中移除」，移除后记录与 store 同步清空并显示空态；设置页「阅读器页面外观」可见，选「反色」后 `readerPageTheme` 持久化，新开 CHM 会话的 `getChmSessionInvert` 返回 `true`。
 - 第三批真实 Electron 冒烟：标签右键菜单 6 项、`Cmd+Shift+T` 重开关闭的标签、长文档下编辑区滚动后预览跟随（79 个 `data-line` 块，预览 `scrollY` 305）。
 - 阅读位置端到端：临时编译 121 节长 CHM（`/tmp/chm-long-project/dist/长文档验收.chm`），种子会话 `scrollRatio: 0.5` 后重启恢复至 `scrollY 7479 / max 14958 = 0.500`；滚动到 90% 后写回会话 `scrollRatio: 0.9`。
@@ -201,11 +204,13 @@
 - 真实 Electron（开发版与生产包各跑一遍）脚本化验证：会话恢复 → 编辑产生 dirty 点 → `Cmd+K` 开面板并「保存」出现 toast、dirty 清除 → 关窗出现退出确认 → 取消后窗口仍在 → 不保存后窗口关闭。
 - 查找与设置冒烟：临时编译 `# Alpha / Alpha beta alpha BETA alphabet.` 的 CHM，查找「alpha」依次得到 4（默认）、3（全词）、1（区分大小写+全词）；点击「反色」后页面根元素带 `chm-assistant-invert` 且 `filter: invert(1) hue-rotate(180deg)`；设置页搜索「更新」仅剩「软件更新」分区、填入不存在关键词显示空态。
 - 图片分级冒烟：data URL 内联三张图（400×300 纯白、400×300 深灰、24×24 纯白）反色后，白色大图带 `chm-assistant-invert-image` 且 `filter: none`，深灰图与白色小图标保持双滤镜原色；设置页「返回」后焦点回到页头「设置」按钮。
+- 键盘移动冒烟（真实 Electron）：`Alt+↓` 把页面从首位移到文件夹之后（`["folder","a","b","d"]`）；`Alt+←` 把子节点移出到父文件夹之后（`["folder","c","a","b","d"]`）；筛选「c」后按 `↓` 焦点落在 C 行；预览 iframe 标题为「Markdown 预览内容」。
+- 后端缺陷：`moveTocNode` 先 `splice` 移除节点、又对插入索引做「原索引补偿」，导致同层下移错位；已删除多余补偿并用单测 `tests/unit/toc-move-backend.test.ts` 锁定。
 - 进程间细节：修复了「在编辑器中聚焦并产生 dirty 后打开任意 Radix 对话框导致 React 无限更新」的回归——根因是 ComposerView 的句柄注册 effect 依赖了每次渲染都变化的 `handleCompile`/`saveCurrent`，注册/注销反复触发父组件 dirty 集合更新；已改为 ref 转发最新实现、注册仅依赖 `tab.id`，dirty 通过独立回调上报。
 
 ### 尚未落地（建议下一轮）
 
-- a11y 全量走查剩余项（项目树拖拽的键盘替代、搜索结果与树过滤的焦点顺序、外部页面 iframe 的标签语义）。
+- 本轮 a11y 收尾三项（项目树键盘移动、筛选/搜索焦点顺序、外部 iframe 标签语义）已完成；剩下属于增强而非缺陷：树拖拽的触摸支持、表格化数据页的列头语义、以及第三方 CHM 内嵌 frame 的内容级可访问性。
 
 ## 六、附：本次评审中的「小事实」
 

@@ -62,6 +62,7 @@ export const en: Record<MessageKey, string> = {
   'reader.find.wholeWord': 'Whole word',
   'reader.findNext': 'Next',
   'reader.searchPlaceholder': 'Search full text…',
+  'reader.search.resultsLabel': 'Search results',
   'reader.searchGo': 'Search',
   'reader.searchScanning': 'Searching the manual…',
   'reader.searchEmpty': 'No matches',
@@ -143,6 +144,8 @@ export const en: Record<MessageKey, string> = {
 'composer.resizePreview': 'Resize preview',
 'composer.resizeLog': 'Resize compile log',
 'composer.tree.filter': 'Filter files',
+  'composer.tree.navLabel': 'Project tree',
+  'composer.previewFrameTitle': 'Markdown preview content',
 'composer.tree.noMatch': 'No matching files',
   'composer.tree.rename': 'Rename',
   'composer.tree.renameHint':

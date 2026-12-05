@@ -4,9 +4,11 @@ interface MarkdownPreviewPaneProps {
   html: string
   /** 编辑区当前顶部行号；渲染完成后滚动到对应的块级元素。 */
   scrollLine?: number
+  /** iframe 无可见标题时供读屏使用的可访问名称。 */
+  title?: string
 }
 
-export function MarkdownPreviewPane({ html, scrollLine }: MarkdownPreviewPaneProps) {
+export function MarkdownPreviewPane({ html, scrollLine, title }: MarkdownPreviewPaneProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const [ready, setReady] = useState(false)
 
@@ -29,7 +31,7 @@ export function MarkdownPreviewPane({ html, scrollLine }: MarkdownPreviewPanePro
   return (
     <iframe
       ref={iframeRef}
-      title="Markdown preview"
+      title={title ?? 'Markdown preview'}
       className="h-full w-full border-0 bg-white dark:bg-zinc-950"
       sandbox="allow-scripts allow-same-origin"
       srcDoc={html}
