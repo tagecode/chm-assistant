@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   CaseSensitive,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Contrast,
   Copy,
   Minus,
+  PanelLeft,
+  Pin,
+  PinOff,
   Plus,
   Search,
   WholeWord,
@@ -939,10 +943,70 @@ export function ReaderView({
 
   const breadcrumb = findTocBreadcrumb(tab.toc, currentPath, currentFragment)
   const zoomStyle: CSSProperties = { zoom: `${zoomPercent}%` }
+  const [toolbarHover, setToolbarHover] = useState(false)
+  const [toolbarPinned, setToolbarPinned] = useState(() =>
+    readStoredFlag('chm:reader-toolbar-pinned', false),
+  )
+  const [sideCollapsed, setSideCollapsed] = useState(() =>
+    readStoredFlag('chm:reader-side-collapsed', true),
+  )
+  useEffect(() => {
+    writeStoredFlag('chm:reader-toolbar-pinned', toolbarPinned)
+  }, [toolbarPinned])
+  useEffect(() => {
+    writeStoredFlag('chm:reader-side-collapsed', sideCollapsed)
+  }, [sideCollapsed])
+  const toolbarExpanded = toolbarPinned || toolbarHover
+  const locationLabel =
+    breadcrumb.length > 0
+      ? breadcrumb.map((b) => b.title).join(' › ')
+      : tab.chmTitle || tab.title
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-12 shrink-0 items-center gap-1 overflow-hidden border-b border-border/60 bg-card/40 px-2">
+      <div
+        data-reader-toolbar
+        className="shrink-0 border-b border-border/60 bg-card/40"
+        onMouseEnter={() => setToolbarHover(true)}
+        onMouseLeave={() => {
+          if (toolbarPinned) return
+          const active = document.activeElement
+          if (
+            active instanceof HTMLElement &&
+            active.closest('[data-reader-toolbar]')
+          ) {
+            return
+          }
+          setToolbarHover(false)
+        }}
+      >
+        {toolbarExpanded ? (
+      <div className="flex h-12 shrink-0 items-center gap-1 overflow-hidden px-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-8"
+          aria-pressed={!sideCollapsed}
+          aria-label={sideCollapsed ? t('reader.sidebar.show') : t('reader.sidebar.hide')}
+          title={sideCollapsed ? t('reader.sidebar.show') : t('reader.sidebar.hide')}
+          onClick={() => setSideCollapsed((v) => !v)}
+        >
+          <PanelLeft className="size-4" />
+        </Button>
+        <Button
+          type="button"
+          variant={toolbarPinned ? 'secondary' : 'ghost'}
+          size="icon"
+          className="size-8"
+          aria-pressed={toolbarPinned}
+          aria-label={toolbarPinned ? t('reader.toolbar.unpin') : t('reader.toolbar.pin')}
+          title={toolbarPinned ? t('reader.toolbar.unpin') : t('reader.toolbar.pin')}
+          onClick={() => setToolbarPinned((v) => !v)}
+        >
+          {toolbarPinned ? <PinOff className="size-4" /> : <Pin className="size-4" />}
+        </Button>
+        <ToolbarDivider />
         <div className="flex items-center gap-0.5">
           <Button
             type="button"
@@ -1101,6 +1165,49 @@ export function ReaderView({
           )}
         </div>
       </div>
+        ) : (
+          <div className="flex h-9 items-center gap-1 px-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-7"
+              aria-pressed={!sideCollapsed}
+              aria-label={sideCollapsed ? t('reader.sidebar.show') : t('reader.sidebar.hide')}
+              title={sideCollapsed ? t('reader.sidebar.show') : t('reader.sidebar.hide')}
+              onClick={() => setSideCollapsed((v) => !v)}
+            >
+              <PanelLeft className="size-4" />
+            </Button>
+            <span className="min-w-0 flex-1 truncate pl-1 text-xs text-muted-foreground" title={locationLabel}>
+              {locationLabel}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-7"
+              aria-label={t('reader.find')}
+              title={t('reader.find')}
+              onClick={() => setFindOpen(true)}
+            >
+              <Search className="size-3.5" />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-7"
+              aria-label={t('reader.toolbar.expand')}
+              title={t('reader.toolbar.expand')}
+              aria-expanded={false}
+              onClick={() => setToolbarHover(true)}
+            >
+              <ChevronDown className="size-3.5" />
+            </Button>
+          </div>
+        )}
+      </div>
 
       {findOpen ? (
         <FindBar
@@ -1117,6 +1224,7 @@ export function ReaderView({
       ) : null}
 
       <div className="flex min-h-0 flex-1">
+        {sideCollapsed ? null : (
         <aside className="flex w-[272px] shrink-0 flex-col border-r border-border/60 bg-card/30">
           <SidePanelTabs
             side={side}
@@ -1168,6 +1276,7 @@ export function ReaderView({
             )}
           </div>
         </aside>
+        )}
         <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
           <div
             className={cn(
@@ -1242,4 +1351,22 @@ function SidePanelTabs({
 
 function ToolbarDivider() {
   return <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" />
+}
+
+function readStoredFlag(key: string, fallback: boolean): boolean {
+  try {
+    const value = window.localStorage.getItem(key)
+    if (value === null) return fallback
+    return value === '1'
+  } catch {
+    return fallback
+  }
+}
+
+function writeStoredFlag(key: string, value: boolean): void {
+  try {
+    window.localStorage.setItem(key, value ? '1' : '0')
+  } catch {
+    /* ignore */
+  }
 }

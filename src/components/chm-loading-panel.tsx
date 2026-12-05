@@ -1,5 +1,6 @@
 import { BookOpen, Loader2 } from 'lucide-react'
 
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 export function ChmLoadingPanel({
@@ -47,10 +48,14 @@ export function ChmOpeningOverlay({
   fileName,
   title,
   hint,
+  cancelLabel,
+  onCancel,
 }: {
   fileName: string
   title: string
   hint?: string
+  cancelLabel?: string
+  onCancel?: () => void
 }) {
   return (
     <div
@@ -61,6 +66,13 @@ export function ChmOpeningOverlay({
     >
       <div className="mx-4 w-full max-w-md rounded-xl border border-border/60 bg-card/95 shadow-lg">
         <ChmLoadingPanel title={title} fileName={fileName} hint={hint} />
+        {onCancel ? (
+          <div className="flex justify-center pb-5">
+            <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+              {cancelLabel ?? 'Cancel'}
+            </Button>
+          </div>
+        ) : null}
       </div>
     </div>
   )

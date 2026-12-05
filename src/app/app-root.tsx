@@ -164,6 +164,8 @@ function AppInner() {
   const tabsRef = useRef<WorkspaceTab[]>([])
   const chmOpeningWaitRef = useRef<string | null>(null)
   const chmOpeningResolveRef = useRef<(() => void) | null>(null)
+  const chmOpeningSessionRef = useRef<string | null>(null)
+  const chmOpeningSeqRef = useRef(0)
   // 已关闭标签的栈（最多 10 个），供 Cmd+Shift+T 重新打开。
   const closedTabsRef = useRef<PersistedWorkspaceTab[]>([])
   const tabStripRef = useRef<HTMLDivElement>(null)
@@ -316,6 +318,7 @@ function AppInner() {
     async (filePath: string) => {
       const api = window.electronAPI
       if (!api) return
+      const seq = ++chmOpeningSeqRef.current
       const platform = metadata.platform
       const existing = findTabByPath(tabsRef.current, 'reader', filePath, platform)
       if (existing) {
@@ -328,6 +331,10 @@ function AppInner() {
       setChmOpening({ filePath: displayName, phase: 'opening' })
       try {
         const opened = await api.openChmSession(filePath)
+        if (seq !== chmOpeningSeqRef.current) {
+          if (opened.ok) void api.closeChmSession(opened.sessionId)
+          return
+        }
         if (!opened.ok) {
           await dialog.showAlert({
             titleKey: 'dialog.errorTitle',
@@ -336,6 +343,7 @@ function AppInner() {
           return
         }
 
+        chmOpeningSessionRef.current = opened.sessionId
         const tabId = crypto.randomUUID()
         chmOpeningWaitRef.current = tabId
         setChmOpening((prev) => (prev ? { ...prev, waitingTabId: tabId } : prev))
@@ -362,7 +370,8 @@ function AppInner() {
       } finally {
         chmOpeningWaitRef.current = null
         chmOpeningResolveRef.current = null
-        setChmOpening(null)
+        chmOpeningSessionRef.current = null
+        if (seq === chmOpeningSeqRef.current) setChmOpening(null)
       }
     },
     [dialog, metadata.platform, openReaderTab, refreshRecent, t],
@@ -454,6 +463,17 @@ function AppInner() {
       })()
     })
   }, [activeTabId, closeOverlay, openChmFromPath, openOverlay, openProjectTab, refreshRecent])
+
+  const cancelChmOpening = useCallback(() => {
+    chmOpeningSeqRef.current += 1
+    chmOpeningWaitRef.current = null
+    chmOpeningResolveRef.current?.()
+    chmOpeningResolveRef.current = null
+    const sessionId = chmOpeningSessionRef.current
+    chmOpeningSessionRef.current = null
+    if (sessionId) void window.electronAPI?.closeChmSession(sessionId)
+    setChmOpening(null)
+  }, [])
 
   const handleReaderInitialPageReady = useCallback((tabId: string) => {
     if (chmOpeningWaitRef.current !== tabId) return
@@ -1322,6 +1342,8 @@ function AppInner() {
           fileName={chmOpening.filePath}
           title={t(chmOpening.waitingTabId ? 'reader.openingPage' : 'reader.openingChm')}
           hint={t(chmOpening.phase ? CHM_PHASE_KEY[chmOpening.phase] : 'reader.openingHint')}
+          cancelLabel={t('reader.openingCancel')}
+          onCancel={cancelChmOpening}
         />
       ) : null}
     </div>
