@@ -46,6 +46,7 @@
 | `Cmd/Ctrl + K` | 命令面板：打开 CHM / 项目、新建、保存、编译、查找、切换标签 |
 | `Cmd/Ctrl + S` | 保存当前创作页面 |
 | `Cmd/Ctrl + W` | 关闭当前标签（有未保存修改时先确认） |
+| `Cmd/Ctrl + Shift + T` | 重新打开关闭的标签 |
 | `Cmd/Ctrl + Shift + W` | 关闭窗口（有未保存修改时先确认） |
 | `Cmd/Ctrl + 1…9` | 切换到第 N 个标签（`9` 为最后一个） |
 | `Ctrl + Tab` / `Ctrl + Shift + Tab` | 循环切换标签 |

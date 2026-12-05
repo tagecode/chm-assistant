@@ -176,19 +176,23 @@
 | 快捷键帮助 | `Cmd/Ctrl+/` 打开快捷键总览对话框，命令面板亦可直达 | 全局 |
 | 文件树过滤与 F2 | 顶部筛选框保留命中层级并强制展开，空态提示；文件/文件夹行按 F2 重命名 | 创作页文件树 |
 | 可拖拽分栏 | 文件树 180–420px、预览 25–75%、编译日志 240–560px，支持键盘方向键、双击/回车复位，布局记忆到 `chm:composer-layout` | 创作页 |
+| 预览滚动同步 | 预览 HTML 的顶层块级元素标注 `data-line`，编辑器滚动时按视口首行定位并滚动预览（±1 行等价） | 创作页「预览」 |
+| 标签页增强 | 右键菜单（关闭其他/右侧/全部、复制路径、在文件管理器中显示）、中键关闭、溢出「全部标签」菜单、`Cmd/Ctrl+Shift+T` 重开关闭的标签（最多 10 个） | 标签条 |
+| 阅读位置持久化 | CHM bridge 回报 `scrollRatio`（0–1），会话持久化到 `ReaderUiState.scrollRatio`；重新打开标签时在页面加载后恢复 | 阅读器 |
 
 ### 验证
 
-- `npx tsc -b`、`pnpm run lint` 0 错误；`test:unit` 81 通过、`test:integration` 6 通过、`test:e2e` 7 通过；`pnpm run build` 成功。
+- `npx tsc -b`、`pnpm run lint` 0 错误；`test:unit` 81 通过、`test:integration` 8 通过、`test:e2e` 7 通过；`pnpm run build` 成功。
+- 第三批真实 Electron 冒烟：标签右键菜单 6 项、`Cmd+Shift+T` 重开关闭的标签、长文档下编辑区滚动后预览跟随（79 个 `data-line` 块，预览 `scrollY` 305）。
+- 阅读位置端到端：临时编译 121 节长 CHM（`/tmp/chm-long-project/dist/长文档验收.chm`），种子会话 `scrollRatio: 0.5` 后重启恢复至 `scrollY 7479 / max 14958 = 0.500`；滚动到 90% 后写回会话 `scrollRatio: 0.9`。
 - 第二批真实 Electron 冒烟：窗口标题随标签变化（`document.title` 保持 `CHM Assistant`，`BrowserWindow.setTitle` 已生效）、`Cmd+/` 快捷键对话框、文件树「筛选文件」空态。
 - 真实 Electron（开发版与生产包各跑一遍）脚本化验证：会话恢复 → 编辑产生 dirty 点 → `Cmd+K` 开面板并「保存」出现 toast、dirty 清除 → 关窗出现退出确认 → 取消后窗口仍在 → 不保存后窗口关闭。
 - 进程间细节：修复了「在编辑器中聚焦并产生 dirty 后打开任意 Radix 对话框导致 React 无限更新」的回归——根因是 ComposerView 的句柄注册 effect 依赖了每次渲染都变化的 `handleCompile`/`saveCurrent`，注册/注销反复触发父组件 dirty 集合更新；已改为 ref 转发最新实现、注册仅依赖 `tab.id`，dirty 通过独立回调上报。
 
 ### 尚未落地（建议下一轮）
 
-- 查找面板大小写/全词选项；预览滚动同步。
-- 标签溢出菜单、中键关闭、右键菜单（关闭其他/全部、复制路径）、`Cmd+Shift+T` 重开标签。
-- 阅读位置（滚动进度）持久化；阅读器外观模型收敛为「应用外观 / 页面外观」两组。
+- 查找面板大小写/全词选项。
+- 阅读器外观模型收敛为「应用外观 / 页面外观」两组。
 - 首页 IA 重构（去 hero、最近记录单一入口）、最近记录行内删除/复制路径。
 - `prefers-reduced-motion` 与深色下 CHM 页面配色检查；设置页搜索。
 

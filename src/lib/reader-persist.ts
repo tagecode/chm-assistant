@@ -32,6 +32,7 @@ export function buildWorkspaceSession(
       sidePanel: ui.sidePanel,
       zoomPercent: ui.zoomPercent,
       widthMode: ui.widthMode,
+      scrollRatio: ui.scrollRatio,
     } satisfies PersistedReaderTab
   })
   return { screen, activeTabId, tabs: persisted }

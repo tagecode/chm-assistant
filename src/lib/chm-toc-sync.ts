@@ -4,6 +4,7 @@ import type { ChmTocItem } from '@/shared/electron'
 
 export const TOC_SYNC_ANCHORS_CHANNEL = 'chm-assistant-toc-anchors'
 export const TOC_SYNC_ACTIVE_CHANNEL = 'chm-assistant-toc-active'
+export const SCROLL_RESTORE_CHANNEL = 'chm-assistant-scroll-restore'
 
 /** 下发当前页面的目录锚点列表给 iframe（RD-06 滚动同步）。 */
 export function sendTocSyncAnchors(
@@ -39,11 +40,24 @@ export function collectPageAnchors(
   return out
 }
 
-/** 判断 isTocActive 消息（来自 iframe bridge），返回激活锚点或 null。 */
-export function parseTocSyncActive(data: unknown): { anchor: string | null } | null {
+/** 通知 iframe 恢复到给定滚动比例（0–1），用于重新打开标签时恢复阅读位置。 */
+export function sendScrollRestore(iframe: HTMLIFrameElement | null, ratio: number): void {
+  const win = iframe?.contentWindow
+  if (!win) return
+  win.postMessage({ channel: SCROLL_RESTORE_CHANNEL, ratio }, '*')
+}
+
+/** 判断 isTocActive 消息（来自 iframe bridge），返回激活锚点与滚动比例。 */
+export function parseTocSyncActive(
+  data: unknown,
+): { anchor: string | null; scrollRatio: number | null } | null {
   if (!data || typeof data !== 'object') return null
-  const d = data as { channel?: unknown; anchor?: unknown }
+  const d = data as { channel?: unknown; anchor?: unknown; scrollRatio?: unknown }
   if (d.channel !== TOC_SYNC_ACTIVE_CHANNEL) return null
   const anchor = typeof d.anchor === 'string' ? d.anchor : null
-  return { anchor }
+  const scrollRatio =
+    typeof d.scrollRatio === 'number' && Number.isFinite(d.scrollRatio)
+      ? Math.max(0, Math.min(1, d.scrollRatio))
+      : null
+  return { anchor, scrollRatio }
 }

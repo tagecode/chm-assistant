@@ -162,6 +162,7 @@ export interface PersistedReaderTab {
   sidePanel: ReaderSidePanel
   zoomPercent: number
   widthMode: ReaderWidthMode
+  scrollRatio?: number
 }
 
 export interface PersistedProjectTab {
@@ -190,6 +191,7 @@ export type AppMenuAction =
   | 'close-tab'
   | 'close-window'
   | 'command-palette'
+  | 'reopen-tab'
   | 'compile'
   | 'shortcuts'
   | 'reader-zoom-in'

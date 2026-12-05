@@ -28,17 +28,27 @@ interface ComposerEditorProps {
   onSave?: () => void
   /** 用于 Monaco 区分不同文件模型 */
   filePath?: string
+  /** 滚动时回报视口顶部行号（用于编辑区 → 预览的 ±1 行同步）。 */
+  onScrollLine?: (line: number) => void
 }
 
 export const ComposerEditor = forwardRef<ComposerEditorHandle, ComposerEditorProps>(
-  function ComposerEditor({ initialValue, onChange, loadingLabel, onSave, filePath }, ref) {
+  function ComposerEditor(
+    { initialValue, onChange, loadingLabel, onSave, filePath, onScrollLine },
+    ref,
+  ) {
     const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null)
     const onSaveRef = useRef(onSave)
+    const onScrollLineRef = useRef(onScrollLine)
     const [monacoTheme, setMonacoTheme] = useState<'light' | 'vs-dark'>('light')
 
     useEffect(() => {
       onSaveRef.current = onSave
     }, [onSave])
+
+    useEffect(() => {
+      onScrollLineRef.current = onScrollLine
+    }, [onScrollLine])
 
     // 跟随应用主题：浅色/护眼用 light，深色用 vs-dark，避免编辑器与外壳色彩割裂。
     useEffect(() => {
@@ -59,6 +69,14 @@ export const ComposerEditor = forwardRef<ComposerEditorHandle, ComposerEditorPro
         run: () => {
           onSaveRef.current?.()
         },
+      })
+      let scrollFrame = 0
+      ed.onDidScrollChange(() => {
+        cancelAnimationFrame(scrollFrame)
+        scrollFrame = requestAnimationFrame(() => {
+          const line = ed.getVisibleRanges()[0]?.startLineNumber ?? 1
+          onScrollLineRef.current?.(line)
+        })
       })
       // confirm 等原生对话框关闭后，需延迟聚焦才能恢复键盘输入
       requestAnimationFrame(() => {

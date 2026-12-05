@@ -141,12 +141,27 @@ export function ComposerView({
   const toast = useToast()
   const editorRef = useRef<ComposerEditorHandle>(null)
   const splitRef = useRef<HTMLDivElement>(null)
+  const previewLineRef = useRef(0)
+  const [previewScrollLine, setPreviewScrollLine] = useState(0)
+
+  // 仅在行号变化时更新，避免每个滚动像素都触发预览重渲染。
+  const handleEditorScrollLine = useCallback((line: number) => {
+    if (line === previewLineRef.current) return
+    previewLineRef.current = line
+    setPreviewScrollLine(line)
+  }, [])
+
   const savingRef = useRef(false)
   const pendingRevealLine = useRef<number | null>(null)
 
   const [loadError, setLoadError] = useState<string | null>(null)
   const [config, setConfig] = useState<ChmProjectConfig | null>(null)
   const [activeMdPath, setActiveMdPath] = useState<string | null>(null)
+
+  useEffect(() => {
+    previewLineRef.current = 0
+    setPreviewScrollLine(0)
+  }, [activeMdPath])
   const [editorReadyPath, setEditorReadyPath] = useState<string | null>(null)
   // 编辑器 chunk 体积较大：先占位，用户点击或从编译日志跳转时才载入
   const [editorArmed, setEditorArmed] = useState(false)
@@ -833,6 +848,7 @@ export function ComposerView({
                         setDirty(true)
                       }}
                       onSave={handleEditorSave}
+                      onScrollLine={handleEditorScrollLine}
                       loadingLabel={t('app.loading')}
                     />
                   ) : (
@@ -884,7 +900,10 @@ export function ComposerView({
                 {t('composer.preview')}
               </p>
               <div className="min-h-0 flex-1">
-                <MarkdownPreviewPane html={previewHtml} />
+                <MarkdownPreviewPane
+                  html={previewHtml}
+                  scrollLine={showPreview ? previewScrollLine : undefined}
+                />
               </div>
             </div>
           ) : null}

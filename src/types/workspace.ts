@@ -8,6 +8,8 @@ export type ReaderUiState = {
   sidePanel: ReaderSidePanel
   zoomPercent: number
   widthMode: ReaderWidthMode
+  /** 当前页的滚动位置（0–1 比例），用于重新打开标签时恢复阅读位置。 */
+  scrollRatio?: number
 }
 
 export type WorkspaceTab =

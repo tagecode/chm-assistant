@@ -11,6 +11,7 @@ export type AppMenuAction =
   | 'about'
   | 'save'
   | 'close-tab'
+  | 'reopen-tab'
   | 'close-window'
   | 'command-palette'
   | 'compile'
@@ -40,6 +41,7 @@ type MenuLabels = {
   closeTab: string
   closeWindow: string
   commandPalette: string
+  reopenTab: string
   compile: string
   shortcuts: string
   help: string
@@ -72,6 +74,7 @@ const MENU_LABELS: Record<MenuLocale, MenuLabels> = {
     closeTab: '关闭标签',
     closeWindow: '关闭窗口',
     commandPalette: '命令面板',
+    reopenTab: '重新打开关闭的标签',
     compile: '编译 CHM',
     shortcuts: '键盘快捷键',
     help: '帮助',
@@ -97,8 +100,9 @@ const MENU_LABELS: Record<MenuLocale, MenuLabels> = {
     closeTab: '關閉分頁',
     closeWindow: '關閉視窗',
     commandPalette: '命令面板',
-    compile: '编译 CHM',
-    shortcuts: '键盘快捷键',
+    reopenTab: '重新開啟已關閉的標籤',
+    compile: '編譯 CHM',
+    shortcuts: '快速鍵',
     help: '說明',
     settings: '設定',
     about: '關於 CHM 助手',
@@ -122,6 +126,7 @@ const MENU_LABELS: Record<MenuLocale, MenuLabels> = {
     closeTab: 'Close Tab',
     closeWindow: 'Close Window',
     commandPalette: 'Command Palette',
+    reopenTab: 'Reopen Closed Tab',
     compile: 'Compile CHM',
     shortcuts: 'Keyboard Shortcuts',
     help: 'Help',
@@ -230,6 +235,11 @@ export function rebuildApplicationMenu(
           label: labels.closeTab,
           accelerator: 'CmdOrCtrl+W',
           click: () => sendAction('close-tab'),
+        },
+        {
+          label: labels.reopenTab,
+          accelerator: 'CmdOrCtrl+Shift+T',
+          click: () => sendAction('reopen-tab'),
         },
         {
           label: labels.commandPalette,

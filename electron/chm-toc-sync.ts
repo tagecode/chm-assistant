@@ -16,6 +16,8 @@ export const CHM_TOC_SYNC_SCRIPT = `<script id="chm-assistant-toc-sync">(functio
   var anchorIds = []
   var anchors = [] // { id, top }
   var lastReported = undefined
+  var lastRatio = -1
+  var restoreRatio = null
 
   /** 兼容现代 id 与传统 <a name="…"> 锚点。 */
   function findAnchor(id) {
@@ -49,14 +51,26 @@ export const CHM_TOC_SYNC_SCRIPT = `<script id="chm-assistant-toc-sync">(functio
     return active
   }
 
+  /** 当前滚动位置占可滚动高度的比例（0–1），供父窗口记忆阅读位置。 */
+  function currentRatio() {
+    var max = document.documentElement.scrollHeight - window.innerHeight
+    if (max <= 0) return 0
+    var ratio = window.pageYOffset / max
+    return Math.max(0, Math.min(1, Math.round(ratio * 10000) / 10000))
+  }
+
   function report() {
     var anchor = computeActive()
-    if (anchor === lastReported) return
+    var ratio = currentRatio()
+    var anchorChanged = anchor !== lastReported
+    var ratioChanged = Math.abs(ratio - lastRatio) > 0.005
+    if (!anchorChanged && !ratioChanged) return
     lastReported = anchor
+    lastRatio = ratio
     try {
       if (window.parent !== window) {
         window.parent.postMessage(
-          { channel: 'chm-assistant-toc-active', anchor: anchor },
+          { channel: 'chm-assistant-toc-active', anchor: anchor, scrollRatio: ratio },
           '*',
         )
       }
@@ -75,6 +89,15 @@ export const CHM_TOC_SYNC_SCRIPT = `<script id="chm-assistant-toc-sync">(functio
 
   window.addEventListener('scroll', onScrollOrResize, { passive: true })
   window.addEventListener('resize', onScrollOrResize, { passive: true })
+
+  window.addEventListener('message', function (e) {
+    if (!e.data || e.data.channel !== 'chm-assistant-scroll-restore') return
+    var ratio = Number(e.data.ratio)
+    if (!isFinite(ratio)) return
+    restoreRatio = Math.max(0, Math.min(1, ratio))
+    var max = document.documentElement.scrollHeight - window.innerHeight
+    if (max > 0) window.scrollTo(0, restoreRatio * max)
+  })
 
   window.addEventListener('message', function (e) {
     if (!e.data || e.data.channel !== 'chm-assistant-toc-anchors') return

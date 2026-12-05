@@ -21,6 +21,7 @@ import { clearFindInChmIframe, findInChmIframe, previewFindInChmIframe } from '@
 import {
   collectPageAnchors,
   parseTocSyncActive,
+  sendScrollRestore,
   sendTocSyncAnchors,
 } from '@/lib/chm-toc-sync'
 import { findTocBreadcrumb } from '@/lib/toc-utils'
@@ -435,6 +436,12 @@ export function ReaderView({
     return () => window.removeEventListener('chm:reader-zoom', onZoom)
   }, [])
   const [widthMode, setWidthMode] = useState<ReaderWidthMode>(initial.widthMode)
+  // 滚动位置（0–1）：仅用于重新打开标签时恢复，不参与每次滚动的高频持久化 UI。
+  const [scrollRatio, setScrollRatio] = useState(initial.scrollRatio ?? 0)
+  const pendingScrollRestoreRef = useRef<number | null>(
+    !initial.currentFragment && initial.scrollRatio ? initial.scrollRatio : null,
+  )
+  const lastPathRef = useRef<string | null>(null)
   /** 当前会话生效的正文编码（会话覆盖 → 按文件记忆 → 全局默认） */
   const [encoding, setEncoding] = useState(readerEncoding)
   const [invert, setInvert] = useState(false)
@@ -467,14 +474,33 @@ export function ReaderView({
         sidePanel: patch.sidePanel ?? side,
         zoomPercent: patch.zoomPercent ?? zoomPercent,
         widthMode: patch.widthMode ?? widthMode,
+        scrollRatio: patch.scrollRatio ?? scrollRatio,
       })
     },
-    [currentFragment, currentPath, onReaderStateChange, side, tab.id, widthMode, zoomPercent],
+    [
+      currentFragment,
+      currentPath,
+      onReaderStateChange,
+      scrollRatio,
+      side,
+      tab.id,
+      widthMode,
+      zoomPercent,
+    ],
   )
 
   useEffect(() => {
     pushState({})
-  }, [currentPath, currentFragment, side, zoomPercent, widthMode, pushState])
+  }, [currentPath, currentFragment, side, zoomPercent, widthMode, scrollRatio, pushState])
+
+  // 用户切换到另一个页面时，从顶部开始阅读（会话切换由下方 tab.sessionId effect 重置）。
+  useEffect(() => {
+    if (lastPathRef.current !== null && lastPathRef.current !== currentPath) {
+      setScrollRatio(0)
+      pendingScrollRestoreRef.current = null
+    }
+    lastPathRef.current = currentPath
+  }, [currentPath])
 
   useEffect(() => {
     const ui = defaultReaderUi(tabRef.current)
@@ -483,6 +509,10 @@ export function ReaderView({
     setSide(ui.sidePanel)
     setZoomPercent(ui.zoomPercent)
     setWidthMode(ui.widthMode)
+    setScrollRatio(ui.scrollRatio ?? 0)
+    pendingScrollRestoreRef.current =
+      !ui.currentFragment && ui.scrollRatio ? ui.scrollRatio : null
+    lastPathRef.current = ui.currentPath
     setPageLoading(true)
     initialPageReadyRef.current = false
   }, [tab.sessionId])
@@ -577,6 +607,10 @@ export function ReaderView({
       const parsed = parseTocSyncActive(e.data)
       if (parsed) {
         setScrollSyncAnchor(parsed.anchor)
+        // 首屏恢复尚未完成时忽略回报，避免 0 覆盖待恢复的位置。
+        if (parsed.scrollRatio !== null && pendingScrollRestoreRef.current === null) {
+          setScrollRatio(parsed.scrollRatio)
+        }
       }
     }
     window.addEventListener('message', onMessage)
@@ -614,6 +648,10 @@ export function ReaderView({
       // RD-06：告知 iframe 当前页面可高亮的目录锚点（用 iframe 真实 URL，而非闭包 state）
       const anchors = collectPageAnchors(tab.toc, synced?.path ?? currentPath)
       sendTocSyncAnchors(el, anchors)
+      if (pendingScrollRestoreRef.current !== null) {
+        sendScrollRestore(el, pendingScrollRestoreRef.current)
+        pendingScrollRestoreRef.current = null
+      }
       if (!initialPageReadyRef.current) {
         initialPageReadyRef.current = true
         onInitialPageReady?.(tab.id)

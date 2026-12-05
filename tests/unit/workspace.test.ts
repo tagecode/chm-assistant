@@ -85,6 +85,7 @@ describe('workspace session persistence', () => {
         sidePanel: 'search',
         zoomPercent: 125,
         widthMode: 'fit',
+        scrollRatio: 0.4,
       }
     }
     const project: WorkspaceTab = {
@@ -102,6 +103,7 @@ describe('workspace session persistence', () => {
       sidePanel: 'search',
       zoomPercent: 125,
       widthMode: 'fit',
+      scrollRatio: 0.4,
     })
     expect(session.tabs[1]).toEqual({
       kind: 'project',
@@ -169,10 +171,20 @@ describe('chm page url and toc sync messages', () => {
   })
 
   it('parses only toc-active messages', () => {
-    expect(parseTocSyncActive({ channel: TOC_SYNC_ACTIVE_CHANNEL, anchor: 'a' })).toEqual({
-      anchor: 'a',
+    expect(
+      parseTocSyncActive({
+        channel: TOC_SYNC_ACTIVE_CHANNEL,
+        anchor: 'a',
+        scrollRatio: 0.42,
+      }),
+    ).toEqual({ anchor: 'a', scrollRatio: 0.42 })
+    expect(
+      parseTocSyncActive({ channel: TOC_SYNC_ACTIVE_CHANNEL, anchor: 'a' }),
+    ).toEqual({ anchor: 'a', scrollRatio: null })
+    expect(parseTocSyncActive({ channel: TOC_SYNC_ACTIVE_CHANNEL })).toEqual({
+      anchor: null,
+      scrollRatio: null,
     })
-    expect(parseTocSyncActive({ channel: TOC_SYNC_ACTIVE_CHANNEL })).toEqual({ anchor: null })
     expect(parseTocSyncActive({ channel: 'other', anchor: 'a' })).toBeNull()
     expect(parseTocSyncActive(null)).toBeNull()
   })

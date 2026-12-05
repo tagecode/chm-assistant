@@ -199,6 +199,15 @@ function markdownToPreviewHtmlBody(
     linkify: true,
     typographer: true,
   })
+  // 块级元素标注源码行号，渲染层据此做编辑区 → 预览的滚动同步（±1 行）。
+  const renderToken = md.renderer.renderToken.bind(md.renderer)
+  md.renderer.renderToken = (tokens, idx, options) => {
+    const token = tokens[idx]
+    if (token.block && token.map && token.map.length > 0 && token.level === 0) {
+      token.attrSet('data-line', String(token.map[0] + 1))
+    }
+    return renderToken(tokens, idx, options)
+  }
   const defaultImage =
     md.renderer.rules.image ??
     ((tokens, idx, options, _env, self) =>

@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BookOpen, FolderKanban, House, Info, Settings2 } from 'lucide-react'
+import {
+  BookOpen,
+  Copy,
+  FolderKanban,
+  FolderOpen,
+  House,
+  Info,
+  List,
+  Settings2,
+} from 'lucide-react'
 import type {
   AppMetadata,
   ChmOpenErrorCode,
@@ -98,6 +107,7 @@ async function restoreTab(
       sidePanel: p.sidePanel,
       zoomPercent: p.zoomPercent,
       widthMode: p.widthMode,
+      scrollRatio: p.scrollRatio,
     },
   }
 }
@@ -136,9 +146,16 @@ function AppInner() {
   const composerHandles = useRef<Map<string, ComposerTabHandle>>(new Map())
   const closeTabRef = useRef<(tabId: string) => void | Promise<void>>(() => {})
   const requestExitRef = useRef<(mode: 'close' | 'quit') => void>(() => {})
+  const reopenTabRef = useRef<() => void>(() => {})
   const tabsRef = useRef<WorkspaceTab[]>([])
   const chmOpeningWaitRef = useRef<string | null>(null)
   const chmOpeningResolveRef = useRef<(() => void) | null>(null)
+  // 已关闭标签的栈（最多 10 个），供 Cmd+Shift+T 重新打开。
+  const closedTabsRef = useRef<PersistedWorkspaceTab[]>([])
+  const tabStripRef = useRef<HTMLDivElement>(null)
+  const [overflowing, setOverflowing] = useState(false)
+  const [tabMenu, setTabMenu] = useState<{ tabId: string; x: number; y: number } | null>(null)
+  const [overflowMenu, setOverflowMenu] = useState<{ x: number; y: number } | null>(null)
 
   const activeTab = tabs.find((x) => x.id === activeTabId) ?? null
 
@@ -390,6 +407,9 @@ function AppInner() {
               await closeTabRef.current(activeTabId)
             }
             break
+          case 'reopen-tab':
+            reopenTabRef.current()
+            break
           case 'command-palette':
             setPaletteOpen(true)
             break
@@ -461,6 +481,13 @@ function AppInner() {
   }, [])
 
   const performCloseTab = useCallback((id: string) => {
+    const victim = tabsRef.current.find((x) => x.id === id)
+    if (victim) {
+      const snapshot = buildWorkspaceSession('workspace', victim.id, [victim]).tabs[0]
+      if (snapshot) {
+        closedTabsRef.current = [snapshot, ...closedTabsRef.current].slice(0, 10)
+      }
+    }
     setTabs((prev) => {
       const v = prev.find((x) => x.id === id)
       if (v?.kind === 'reader') {
@@ -567,6 +594,68 @@ function AppInner() {
   const closeTab = requestCloseTab
   closeTabRef.current = closeTab
 
+  const reopenClosedTab = useCallback(async () => {
+    const snapshot = closedTabsRef.current.shift()
+    if (!snapshot) {
+      toast.showToast({ message: t('workspace.tabs.reopenEmpty') })
+      return
+    }
+    const restored = await restoreTab(snapshot)
+    if (!restored) {
+      toast.showToast({ message: t('workspace.tabs.reopenFailed'), variant: 'error' })
+      return
+    }
+    setTabs((prev) => (prev.some((x) => x.id === restored.id) ? prev : [...prev, restored]))
+    setActiveTabId(restored.id)
+    setScreen('workspace')
+  }, [t, toast])
+
+  reopenTabRef.current = () => void reopenClosedTab()
+
+  // 批量关闭：任一标签有未保存更改时整体拒绝，避免静默丢稿。
+  const closeManyTabs = useCallback(
+    (ids: string[]) => {
+      if (ids.length === 0) return
+      if (ids.some((id) => composerHandles.current.get(id)?.isDirty())) {
+        toast.showToast({ message: t('workspace.tabs.closeDirtyBlocked'), variant: 'error' })
+        return
+      }
+      for (const id of ids) performCloseTab(id)
+    },
+    [performCloseTab, t, toast],
+  )
+
+  const renderTabMenuItems = (tabId: string) => {
+    const tab = tabs.find((x) => x.id === tabId)
+    if (!tab) return null
+    const index = tabs.findIndex((x) => x.id === tabId)
+    const run = (fn: () => void) => () => {
+      setTabMenu(null)
+      fn()
+    }
+    const items = [
+      { label: t('workspace.tabs.close'), icon: <List className="size-3.5" aria-hidden />, action: run(() => void closeTab(tab.id)), disabled: false },
+      { label: t('workspace.tabs.closeOthers'), icon: null, action: run(() => closeManyTabs(tabs.filter((x) => x.id !== tab.id).map((x) => x.id))), disabled: tabs.length < 2 },
+      { label: t('workspace.tabs.closeRight'), icon: null, action: run(() => closeManyTabs(tabs.slice(index + 1).map((x) => x.id))), disabled: index === tabs.length - 1 },
+      { label: t('workspace.tabs.closeAll'), icon: null, action: run(() => closeManyTabs(tabs.map((x) => x.id))), disabled: false },
+      { label: t('workspace.tabs.copyPath'), icon: <Copy className="size-3.5" aria-hidden />, action: run(() => { void navigator.clipboard.writeText(tab.path).then(() => toast.showToast({ message: t('workspace.tabs.copyPathDone') })).catch(() => {}) }), disabled: false },
+      { label: t('workspace.tabs.reveal'), icon: <FolderOpen className="size-3.5" aria-hidden />, action: run(() => void window.electronAPI?.revealPath(tab.path)), disabled: !window.electronAPI },
+    ]
+    return items.map((item) => (
+      <button
+        key={item.label}
+        type="button"
+        role="menuitem"
+        disabled={item.disabled}
+        className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-accent disabled:pointer-events-none disabled:opacity-40"
+        onClick={item.action}
+      >
+        {item.icon}
+        {item.label}
+      </button>
+    ))
+  }
+
   const confirmExit = useCallback(async (mode: 'close' | 'quit') => {
     const api = window.electronAPI
     if (!api) return
@@ -660,6 +749,11 @@ function AppInner() {
         setScreen('workspace')
         return
       }
+      if (event.key.toLowerCase() === 't' && event.shiftKey) {
+        event.preventDefault()
+        void reopenClosedTab()
+        return
+      }
       // 浏览器/无菜单环境下兜底打开快捷键帮助；有菜单时由加速键处理。
       if (event.key === '/' && !window.electronAPI) {
         event.preventDefault()
@@ -683,7 +777,30 @@ function AppInner() {
     const deviceFallbackClose = () => requestExit('close')
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [activeTabId, closeTab, requestExit])
+  }, [activeTabId, closeTab, requestExit, reopenClosedTab])
+
+  // 标签栏溢出时显示「全部标签」入口。
+  useEffect(() => {
+    const el = tabStripRef.current
+    if (!el) return
+    const check = () => setOverflowing(el.scrollWidth > el.clientWidth + 1)
+    check()
+    const observer = new ResizeObserver(check)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [tabs.length])
+
+  // Esc 关闭标签右键菜单 / 溢出菜单。
+  useEffect(() => {
+    if (!tabMenu && !overflowMenu) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      setTabMenu(null)
+      setOverflowMenu(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [tabMenu, overflowMenu])
 
   const handleReaderStateChange = useCallback(
     (
@@ -852,6 +969,15 @@ function AppInner() {
       },
     },
     {
+      id: 'reopen-tab',
+      group: 'actions',
+      label: t('workspace.tabs.reopen'),
+      shortcut: `${modifier}⇧T`,
+      run: () => {
+        void reopenClosedTab()
+      },
+    },
+    {
       id: 'close-window',
       group: 'actions',
       label: t('palette.closeWindow'),
@@ -920,59 +1046,86 @@ function AppInner() {
           {t('nav.home')}
         </Button>
         {tabs.length > 0 ? (
-          <div
-            role="tablist"
-            className="ml-1 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-1"
-          >
-            {tabs.map((tab) => {
-              const TabIcon = tab.kind === 'reader' ? BookOpen : FolderKanban
-              const label = formatWorkspaceTabLabel(tab)
-              const active = screen === 'workspace' && tab.id === activeTabId
-              return (
-                <div
-                  key={tab.id}
-                  className={cn(
-                    'group flex h-8 max-w-[14rem] shrink-0 items-center rounded-md border transition-colors',
-                    active
-                      ? 'border-border bg-card text-foreground shadow-sm'
-                      : 'border-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground',
-                  )}
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    title={tab.path}
-                    className="flex min-w-0 flex-1 items-center gap-1.5 rounded-l-md py-1 pl-2.5 pr-1 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-                    onClick={() => {
-                      setActiveTabId(tab.id)
-                      setScreen('workspace')
+          <div className="relative ml-1 flex min-w-0 flex-1 items-center">
+            <div
+              ref={tabStripRef}
+              role="tablist"
+              className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-1"
+            >
+              {tabs.map((tab) => {
+                const TabIcon = tab.kind === 'reader' ? BookOpen : FolderKanban
+                const label = formatWorkspaceTabLabel(tab)
+                const active = screen === 'workspace' && tab.id === activeTabId
+                return (
+                  <div
+                    key={tab.id}
+                    className={cn(
+                      'group flex h-8 max-w-[14rem] shrink-0 items-center rounded-md border transition-colors',
+                      active
+                        ? 'border-border bg-card text-foreground shadow-sm'
+                        : 'border-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+                    )}
+                    onContextMenu={(event) => {
+                      event.preventDefault()
+                      setTabMenu({ tabId: tab.id, x: event.clientX, y: event.clientY })
                     }}
-                  >
-                    <TabIcon className="size-3.5 shrink-0 opacity-70" aria-hidden />
-                    <span className="truncate">{label}</span>
-                    {dirtyTabIds.has(tab.id) ? (
-                      <>
-                        <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-amber-500" />
-                        <span className="sr-only">{t('workspace.tabs.unsaved')}</span>
-                      </>
-                    ) : null}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={t('workspace.tabs.close')}
-                    title={t('workspace.tabs.close')}
-                    className="mr-1 flex size-4 shrink-0 items-center justify-center rounded text-sm leading-none text-muted-foreground/80 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-destructive/15 hover:text-destructive focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    onClick={(e) => {
-                      e.stopPropagation()
+                    onAuxClick={(event) => {
+                      if (event.button !== 1) return
+                      event.preventDefault()
                       void closeTab(tab.id)
                     }}
                   >
-                    ×
-                  </button>
-                </div>
-              )
-            })}
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      title={tab.path}
+                      className="flex min-w-0 flex-1 items-center gap-1.5 rounded-l-md py-1 pl-2.5 pr-1 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                      onClick={() => {
+                        setActiveTabId(tab.id)
+                        setScreen('workspace')
+                      }}
+                    >
+                      <TabIcon className="size-3.5 shrink-0 opacity-70" aria-hidden />
+                      <span className="truncate">{label}</span>
+                      {dirtyTabIds.has(tab.id) ? (
+                        <>
+                          <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-amber-500" />
+                          <span className="sr-only">{t('workspace.tabs.unsaved')}</span>
+                        </>
+                      ) : null}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={t('workspace.tabs.close')}
+                      title={t('workspace.tabs.close')}
+                      className="mr-1 flex size-4 shrink-0 items-center justify-center rounded text-sm leading-none text-muted-foreground/80 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-destructive/15 hover:text-destructive focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        void closeTab(tab.id)
+                      }}
+                    >
+                      ×
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+            {overflowing ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={t('workspace.tabs.more')}
+                title={t('workspace.tabs.more')}
+                className="ml-1 shrink-0 px-2 text-muted-foreground"
+                onClick={(event) => {
+                  const rect = event.currentTarget.getBoundingClientRect()
+                  setOverflowMenu({ x: rect.left, y: rect.bottom + 4 })
+                }}
+              >
+                <List className="size-3.5" aria-hidden />
+              </Button>
+            ) : null}
           </div>
         ) : null}
         <div className="ml-auto flex items-center gap-1">
@@ -996,6 +1149,55 @@ function AppInner() {
           </Button>
         </div>
       </header>
+
+      {tabMenu ? (
+        <>
+          <div className="fixed inset-0 z-40" aria-hidden onClick={() => setTabMenu(null)} />
+          <div
+            role="menu"
+            className="fixed z-50 min-w-44 rounded-md border border-border bg-popover p-1 text-xs text-popover-foreground shadow-lg"
+            style={{ left: tabMenu.x, top: tabMenu.y }}
+          >
+            {renderTabMenuItems(tabMenu.tabId)}
+          </div>
+        </>
+      ) : null}
+
+      {overflowMenu ? (
+        <>
+          <div className="fixed inset-0 z-40" aria-hidden onClick={() => setOverflowMenu(null)} />
+          <div
+            role="menu"
+            className="fixed z-50 w-64 rounded-md border border-border bg-popover p-1 text-xs text-popover-foreground shadow-lg"
+            style={{ left: overflowMenu.x, top: overflowMenu.y }}
+          >
+            <p className="px-2 py-1 text-[11px] font-medium text-muted-foreground">
+              {t('workspace.tabs.more')}
+            </p>
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="menuitem"
+                className={cn(
+                  'flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-accent',
+                  tab.id === activeTabId && 'bg-accent/60',
+                )}
+                onClick={() => {
+                  setActiveTabId(tab.id)
+                  setScreen('workspace')
+                  setOverflowMenu(null)
+                }}
+              >
+                <span className="truncate">{formatWorkspaceTabLabel(tab)}</span>
+                {dirtyTabIds.has(tab.id) ? (
+                  <span aria-hidden className="ml-auto size-1.5 shrink-0 rounded-full bg-amber-500" />
+                ) : null}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
 
       <main className="min-h-0 flex-1 overflow-y-auto">
         {overlay === 'settings' ? (
