@@ -37,6 +37,7 @@ import {
   deleteTocNode,
   moveTocNode,
   renameTocNode,
+  restoreDeletedProjectNode as restoreTocNode,
 } from './project-toc'
 
 export function loadProject(rootPath: string): ProjectLoadResult | ProjectLoadError {
@@ -260,6 +261,15 @@ export function renameProjectTocNode(
   dirName?: string,
 ) {
   return renameTocNode(rootPath, config, nodeId, title, mdPath, dirName)
+}
+
+export function restoreDeletedProjectNode(
+  rootPath: string,
+  config: ChmProjectConfig,
+  trashDir: string,
+  mdPaths: string[],
+) {
+  return restoreTocNode(rootPath, config, trashDir, mdPaths)
 }
 
 export function deleteProjectTocNode(

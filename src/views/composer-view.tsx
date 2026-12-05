@@ -603,6 +603,7 @@ export function ComposerView({
     async (node: ProjectTocNode) => {
       const api = window.electronAPI
       if (!api || !config) return
+      const previousConfig = config
       const res = await api.deleteProjectTocNode(rootPath, config, node.id)
       if (!res.ok) {
         await dialog.showError(res.message)
@@ -618,8 +619,39 @@ export function ComposerView({
           setDirty(false)
         }
       }
+      if (res.trashDir) {
+        const trashDir = res.trashDir
+        const restoredPaths = res.deletedMdPaths
+        toast.showToast({
+          message: t('composer.tree.deleted'),
+          action: {
+            label: t('toast.undo'),
+            onClick: () => {
+              void (async () => {
+                const restored = await api.restoreDeletedProjectNode(
+                  rootPath,
+                  previousConfig,
+                  trashDir,
+                  restoredPaths,
+                )
+                if (!restored.ok) {
+                  await dialog.showError(restored.message)
+                  return
+                }
+                setConfig(restored.config)
+                if (activeMdPath && restoredPaths.includes(activeMdPath)) {
+                  const target = activeMdPath
+                  setActiveMdPath(null)
+                  window.setTimeout(() => setActiveMdPath(target), 0)
+                }
+                toast.showToast({ message: t('composer.tree.restored'), variant: 'success' })
+              })()
+            },
+          },
+        })
+      }
     },
-    [activeMdPath, config, dialog, rootPath],
+    [activeMdPath, config, dialog, rootPath, t, toast],
   )
 
   const promptDeleteNode = useCallback(
@@ -756,24 +788,25 @@ export function ComposerView({
           </span>
         ) : null}
         <div className="ml-auto flex flex-wrap gap-1">
-          <Button variant="outline" size="sm" onClick={() => openNewPageDialog(null)}>
+          <Button variant="ghost" size="sm" onClick={() => openNewPageDialog(null)}>
             <FilePlus className="mr-1 size-3.5" />
             {t('composer.newPage')}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => void handleImportResources()}>
+          <Button variant="ghost" size="sm" onClick={() => void handleImportResources()}>
             <ImagePlus className="mr-1 size-3.5" />
             {t('composer.importAssets')}
           </Button>
           <Button
-            variant={showPreview ? 'secondary' : 'outline'}
+            variant={showPreview ? 'secondary' : 'ghost'}
             size="sm"
+            aria-pressed={showPreview}
             onClick={() => setShowPreview((v) => !v)}
           >
             <Columns2 className="mr-1 size-3.5" />
             {t('composer.preview')}
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             title={t('composer.refreshTocHint')}
             onClick={() => void handleRefreshToc()}
@@ -782,7 +815,7 @@ export function ComposerView({
             {t('composer.refreshToc')}
           </Button>
           <Button
-            variant="outline"
+            variant={dirty ? 'secondary' : 'outline'}
             size="sm"
             disabled={!activeMdPath || saving}
             onClick={() => void saveCurrent()}
@@ -790,7 +823,7 @@ export function ComposerView({
             <Save className="mr-1 size-3.5" />
             {t('composer.save')}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setMetaOpen(true)}>
+          <Button variant="ghost" size="sm" onClick={() => setMetaOpen(true)}>
             <Settings2 className="mr-1 size-3.5" />
             {t('composer.metadata')}
           </Button>
@@ -1071,9 +1104,13 @@ export function ComposerView({
               </Button>
             </div>
             <div className="flex-1 overflow-y-auto px-4 py-4">
-              <div className="grid gap-3">
-                <label className="grid gap-1 text-sm">
-                  {t('project.titleLabel')}
+              <div className="grid gap-5">
+                <section className="grid gap-3">
+                  <h3 className="text-xs font-medium tracking-wide text-muted-foreground">
+                    {t('composer.meta.groupBasic')}
+                  </h3>
+                  <label className="grid gap-1 text-sm">
+                    {t('project.titleLabel')}
                   <Input
                     value={config.title}
                     onChange={(e) => setConfig({ ...config, title: e.target.value })}
@@ -1100,14 +1137,24 @@ export function ComposerView({
                     onChange={(e) => setConfig({ ...config, defaultPage: e.target.value })}
                   />
                 </label>
-                <label className="grid gap-1 text-sm">
-                  {t('composer.meta.assetsDir')}
-                  <Input
-                    value={config.assetsDir ?? 'assets'}
-                    onChange={(e) => setConfig({ ...config, assetsDir: e.target.value })}
-                  />
-                </label>
-                <label className="flex items-center gap-2 text-sm">
+                </section>
+                <section className="grid gap-3">
+                  <h3 className="text-xs font-medium tracking-wide text-muted-foreground">
+                    {t('composer.meta.groupOutput')}
+                  </h3>
+                  <label className="grid gap-1 text-sm">
+                    {t('composer.meta.assetsDir')}
+                    <Input
+                      value={config.assetsDir ?? 'assets'}
+                      onChange={(e) => setConfig({ ...config, assetsDir: e.target.value })}
+                    />
+                  </label>
+                </section>
+                <section className="grid gap-3">
+                  <h3 className="text-xs font-medium tracking-wide text-muted-foreground">
+                    {t('composer.meta.groupBehavior')}
+                  </h3>
+                  <label className="flex items-center gap-2 text-sm">
                   <Checkbox
                     checked={config.compile?.openAfterCompile !== false}
                     onCheckedChange={(checked) =>
@@ -1136,6 +1183,7 @@ export function ComposerView({
                     </p>
                   </div>
                 ) : null}
+                </section>
               </div>
             </div>
             <div className="flex justify-end gap-2 border-t border-border/60 px-4 py-3">

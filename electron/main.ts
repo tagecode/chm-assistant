@@ -61,6 +61,7 @@ import {
   createMarkdownPage,
   createProjectFolder,
   deleteProjectTocNode,
+  restoreDeletedProjectNode,
   moveProjectTocNode,
   importProjectResources,
   listAssets,
@@ -914,6 +915,30 @@ function registerIpcHandlers() {
         return { ok: false as const, message: '参数无效' }
       }
       return deleteProjectTocNode(payload.rootPath, payload.config, payload.nodeId)
+    },
+  )
+
+  registerHandler(
+    'project:restore-deleted',
+    (
+      _event,
+      payload: { rootPath: string; config: ChmProjectConfig; trashDir: string; mdPaths: string[] },
+    ) => {
+      if (
+        !hasProjectRoot(payload) ||
+        !isValidProjectConfig(payload.config) ||
+        !isBoundedString(payload.trashDir, IPC_LIMITS.path, 1) ||
+        !Array.isArray(payload.mdPaths) ||
+        payload.mdPaths.some((p) => !isBoundedString(p, IPC_LIMITS.path, 1))
+      ) {
+        return { ok: false as const, message: '参数无效' }
+      }
+      return restoreDeletedProjectNode(
+        payload.rootPath,
+        payload.config,
+        payload.trashDir,
+        payload.mdPaths,
+      )
     },
   )
 

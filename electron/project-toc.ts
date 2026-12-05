@@ -398,12 +398,42 @@ export function moveTocNode(
   return { ok: true, config }
 }
 
+
+/** 撤销删除：把 .chm-trash 里的文件移回原位，并写回删除前的配置。 */
+export function restoreDeletedProjectNode(
+  rootPath: string,
+  config: ChmProjectConfig,
+  trashDir: string,
+  mdPaths: string[],
+): { ok: true; config: ChmProjectConfig } | { ok: false; message: string } {
+  try {
+    for (const rel of mdPaths) {
+      const src = path.join(trashDir, rel)
+      if (!fs.existsSync(src)) continue
+      const abs = resolveMdPath(rootPath, rel)
+      fs.mkdirSync(path.dirname(abs), { recursive: true })
+      fs.renameSync(src, abs)
+    }
+    fs.rmSync(trashDir, { recursive: true, force: true })
+    saveProjectConfig(rootPath, config)
+    return { ok: true, config }
+  } catch (error) {
+    return { ok: false, message: toUserMessage(error) }
+  }
+}
+
 export function deleteTocNode(
   rootPath: string,
   config: ChmProjectConfig,
   nodeId: string,
-): { ok: true; config: ChmProjectConfig; deletedMdPaths: string[] } | { ok: false; message: string } {
-  const loc = locateTocNode(config.toc, nodeId)
+): {
+  ok: true
+  config: ChmProjectConfig
+  deletedMdPaths: string[]
+  trashDir?: string
+} | { ok: false; message: string } {
+  const draft = structuredClone(config)
+  const loc = locateTocNode(draft.toc, nodeId)
   if (!loc) {
     return { ok: false, message: '未找到目录节点' }
   }
@@ -412,21 +442,30 @@ export function deleteTocNode(
     return { ok: false, message: '删除失败' }
   }
   const mdPaths = collectMdPathsFromNode(removed)
-  const defaultNorm = config.defaultPage.replace(/\\/g, '/')
+  const defaultNorm = draft.defaultPage.replace(/\\/g, '/')
+  let trashDir: string | undefined
   for (const rel of mdPaths) {
     try {
       const abs = resolveMdPath(rootPath, rel)
-      if (fs.existsSync(abs)) {
-        fs.unlinkSync(abs)
+      if (!fs.existsSync(abs)) continue
+      if (!trashDir) {
+        trashDir = path.join(
+          rootPath,
+          '.chm-trash',
+          `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        )
       }
+      const dest = path.join(trashDir, rel)
+      fs.mkdirSync(path.dirname(dest), { recursive: true })
+      fs.renameSync(abs, dest)
     } catch {
-      /* 忽略单文件删除失败 */
+      /* 忽略单文件移动失败 */
     }
   }
   if (mdPaths.some((p) => p === defaultNorm)) {
-    const remain = config.toc.flatMap((n) => collectMdPathsFromNode(n))
-    config.defaultPage = remain[0] ?? defaultIndexMdPath(config)
+    const remain = draft.toc.flatMap((n) => collectMdPathsFromNode(n))
+    draft.defaultPage = remain[0] ?? defaultIndexMdPath(draft)
   }
-  saveProjectConfig(rootPath, config)
-  return { ok: true, config, deletedMdPaths: mdPaths }
+  saveProjectConfig(rootPath, draft)
+  return { ok: true, config: draft, deletedMdPaths: mdPaths, trashDir }
 }

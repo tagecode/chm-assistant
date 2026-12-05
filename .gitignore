@@ -67,3 +67,6 @@ Desktop.ini
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
+
+# 删除撤销的临时回收站
+.chm-trash/

@@ -161,6 +161,8 @@ const electronApi: ElectronApi = {
     }),
   deleteProjectTocNode: (rootPath, config, nodeId) =>
     ipcRenderer.invoke('project:delete-toc-node', { rootPath, config, nodeId }),
+  restoreDeletedProjectNode: (rootPath, config, trashDir, mdPaths) =>
+    ipcRenderer.invoke('project:restore-deleted', { rootPath, config, trashDir, mdPaths }),
   moveProjectTocNode: (rootPath, config, nodeId, placement) =>
     ipcRenderer.invoke('project:move-toc-node', {
       rootPath,

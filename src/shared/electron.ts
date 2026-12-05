@@ -349,9 +349,15 @@ export interface ElectronApi {
     config: ChmProjectConfig,
     nodeId: string,
   ) => Promise<
-    | { ok: true; config: ChmProjectConfig; deletedMdPaths: string[] }
+    | { ok: true; config: ChmProjectConfig; deletedMdPaths: string[]; trashDir?: string }
     | { ok: false; message: string }
   >
+  restoreDeletedProjectNode: (
+    rootPath: string,
+    config: ChmProjectConfig,
+    trashDir: string,
+    mdPaths: string[],
+  ) => Promise<{ ok: true; config: ChmProjectConfig } | { ok: false; message: string }>
   moveProjectTocNode: (
     rootPath: string,
     config: ChmProjectConfig,
