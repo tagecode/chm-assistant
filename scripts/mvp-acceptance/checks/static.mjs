@@ -269,19 +269,23 @@ export function runStaticChecks() {
     : ''
   const readerViewSource = fs.readFileSync(path.join(ROOT, 'src/views/reader-view.tsx'), 'utf8')
   const mainProcessSource = fs.readFileSync(path.join(ROOT, 'electron/main.ts'), 'utf8')
-  const indexCssSource = fs.readFileSync(path.join(ROOT, 'src/index.css'), 'utf8')
+  const chmFindBridgeSource = fs.readFileSync(
+    path.join(ROOT, 'electron/chm-find-bridge.ts'),
+    'utf8',
+  )
   const readerInvertWired =
     readerInvertSource.includes('resolveEffectiveChmInvert') &&
     mainProcessSource.includes("'chm:set-session-invert'") &&
     readerViewSource.includes('toggleInvert') &&
-    readerViewSource.includes('chm-invert-content') &&
-    indexCssSource.includes('hue-rotate(180deg)')
+    readerViewSource.includes("'chm-assistant-set-invert'") &&
+    chmFindBridgeSource.includes('chm-assistant-invert') &&
+    chmFindBridgeSource.includes('function setInvert')
   out.push({
     id: 'static.reader.invert',
     title: '反色阅读：显示层开关、按 CHM 记忆、不改文件',
     status: readerInvertWired ? 'pass' : 'fail',
     message: readerInvertWired
-      ? '工具栏开关 + hue-rotate 显示层反色；选择按文件记忆'
+      ? '工具栏开关 + 页面级 hue-rotate（图片按亮度分级保留原色）；选择按文件记忆'
       : '缺少反色阅读的开关、记忆或显示层样式',
   })
 
@@ -311,15 +315,16 @@ export function runStaticChecks() {
     'utf8',
   )
   const editorLazy =
-    composerViewSource.includes('editorArmed') &&
-    composerViewSource.includes("t('composer.loadEditor')")
+    composerViewSource.includes('editorReadyPath') &&
+    composerViewSource.includes('animate-pulse') &&
+    composerViewSource.includes('<ComposerEditor')
   out.push({
     id: 'static.composer.editor-lazy',
-    title: '创作编辑器按需加载（点击后才载入 Monaco）',
+    title: '创作编辑器懒挂载（Monaco 独立 chunk + 骨架屏）',
     status: editorLazy ? 'pass' : 'fail',
     message: editorLazy
-      ? '切换文件后先渲染占位，点击才挂载 ComposerEditor'
-      : '创作视图需先占位，用户点击后再挂载编辑器',
+      ? 'Monaco 走独立动态 chunk，编辑区就绪前渲染骨架屏并自动挂载'
+      : '创作视图需懒挂载编辑器，并在加载期间提供骨架屏占位',
   })
 
   const ipcValidateSource = fs.readFileSync(

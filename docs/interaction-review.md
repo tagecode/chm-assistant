@@ -1,6 +1,6 @@
-# 交互体验深度评审（v0.2.0）
+# 交互体验深度评审（v0.3.0）
 
-> 评审对象：CHM 助手（`v0.2.0`）的桌面端界面与交互。
+> 评审对象：CHM 助手（`v0.3.0`）的桌面端界面与交互。
 > 依据：`src/app/app-root.tsx`、`src/views/*`、`src/components/*`、`electron/app-menu.ts`、`electron/main.ts` 与 `docs/screenshots/*`。
 > 视角：桌面端效率工具（阅读器 + 编译器双身份），目标用户是「需要反复查阅 CHM 的读者」和「需要生产 CHM 的作者」。
 
@@ -225,6 +225,7 @@
 - 设置分区导航 e2e：`tests/e2e/settings.spec.ts` 新增用例——点击「软件更新」后 `aria-current=true` 且 `#settings-update` 进入视口，再点「应用外观」回到 `#settings-theme`。
 - 创作页冒烟（真实 Electron，项目会话恢复）：编辑器未点击占位即自动挂载 `.monaco-editor`；编译后日志面板停靠底部（y=620、高 220px、宽 1052/1280 全宽）。
 - 项目属性抽屉冒烟（真实 Electron，项目会话恢复）：点击「项目属性」出现 `role=dialog` 抽屉且全页仅 1 个 dialog，Esc 后关闭。
+- **v0.3.0 发版检查（2026-12-05，macOS x64）**：`tsc`/`lint` 干净，unit 94、integration 8、e2e 9 通过，`test:mvp` 33 通过 / 0 失败 / 1 人工跳过（两条静态检查已同步为「页面级反色 + 骨架屏自动加载」）；`dist:mac` 产出 `CHM Assistant-v0.3.0-mac-x64.dmg|.zip` 与 `latest-mac.yml`（0.3.0），DMG 可挂载，打包应用启动后元数据版本 0.3.0。
 - 阅读器沉浸冒烟（真实 Electron，重启恢复会话）：工具栏初始 37px、侧栏 `aside` 数量 0；悬停后 49px；点「固定工具条」移开鼠标仍 49px；点「显示侧栏」后出现侧栏与「目录」页签。
 - 键盘移动冒烟（真实 Electron）：`Alt+↓` 把页面从首位移到文件夹之后（`["folder","a","b","d"]`）；`Alt+←` 把子节点移出到父文件夹之后（`["folder","c","a","b","d"]`）；筛选「c」后按 `↓` 焦点落在 C 行；预览 iframe 标题为「Markdown 预览内容」。
 - 后端缺陷：`moveTocNode` 先 `splice` 移除节点、又对插入索引做「原索引补偿」，导致同层下移错位；已删除多余补偿并用单测 `tests/unit/toc-move-backend.test.ts` 锁定。

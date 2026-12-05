@@ -312,7 +312,7 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 | 编号 | 问题 | 修复 | 验证 |
 |------|------|------|------|
 | §1.5 脱敏 | IPC 把 `e.message` 原样回显，Node 的 `ENOENT ... 'D:\…'` 会暴露本机绝对路径；编译日志也打印绝对路径 | 新增 `electron/error-text.ts` 的 `toUserMessage()`（错误码映射 + 剥离 Windows/POSIX 绝对路径 + 空消息兜底），在 `project-service`/`project-toc`/`project-resources`/`compile-project`/`compile-paths` 统一使用；编译日志改用 `projectRelativePath(root, chm)`，CHM 被占用提示只显示文件名 | `tests/unit/error-text.test.ts`（3）+ `static.errors.sanitized` |
-| §1.7 按需加载 | 进入创作标签即加载 3.9 MB 的 `monaco-bundle` 动态 chunk | 创作视图先渲染 `composer.loadEditor` 占位按钮，点击后才挂载 `ComposerEditor`；切换文件回到占位态，从编译日志跳转行号时自动展开 | `static.composer.editor-lazy`；`tests/unit/ui-i18n` 三语 key 对齐 |
+| §1.7 按需加载 | 进入创作标签即加载 3.9 MB 的 `monaco-bundle` 动态 chunk | 2026-12-05 收尾时先采用「点击加载」占位；同日交互优化后改为**骨架屏自动挂载**（Monaco 仍为独立动态 chunk），从编译日志跳转行号时自动展开 | `static.composer.editor-lazy`（已同步新实现）；`tests/unit/ui-i18n` 三语 key 对齐 |
 | §6.2 `.hhc` 同步 | 文档口径写成「拖拽后不写 `.hhc`」 | 明确 `.hhc/.hhk` 为编译中间产物：拖拽立即写 `.chmproj`，编译按内存中最新树生成导航；新增回归用例证明拖拽后的顺序进入 `toc.hhc` | `tests/unit/compile.test.ts`「reflects toc reordering (drag)」 |
 
 **收尾后仍待处理**：仅 §7 人工签核（含 mac/linux 安装包人工验证）与 §7.4 超大样例（需 `CHM_ASSISTANT_LARGE_SAMPLE`）。

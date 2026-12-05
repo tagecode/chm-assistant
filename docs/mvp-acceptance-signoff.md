@@ -29,7 +29,7 @@
 |----|----------|------|
 | §1.5 错误脱敏 | CDP 调 `readProjectMarkdown(root, '../escape.md')` / `readProjectMarkdown(root, 'docs/__nope__.md')` | 分别返回 `参数无效`、`文件不存在`；**不含绝对路径** ✓ |
 | §1.5 IPC 入参白名单 | CDP 调 `getChmSessionEncoding('bad-session')`、`searchChmSession('bad-session','q')`、`openChmSession('relative/path.chm')`；`project:*` 非绝对 rootPath | 返回 `auto`、`[]`、`FS_INVALID`；非法负载被拒 ✓（`tests/unit/ipc-validate.test.ts` 9 组） |
-| §1.7 Monaco 按需加载 | `static.composer.editor-lazy` + 代码路径（`editorArmed` 占位 → 点击才挂载） | 通过静态检查；未在本次会话中做点击级人工复核（☐ 由人工补） |
+| §1.7 Monaco 按需加载 | `static.composer.editor-lazy` + 代码路径（`editorReadyPath` 骨架屏 → 自动挂载） | 通过静态检查；2026-12-05 交互优化后改为骨架屏自动加载 |
 | §2.5 i18n 缺 key | `tests/unit/ui-i18n.test.ts` 新增「falls back to the key」用例 | 三语均回退为 key 且不崩溃 ✓ |
 | §3.4 侧栏面板 | 代码路径：目录/索引/搜索均渲染，书签为占位；`SidePanelTabs` 切换 | 结构存在；界面观感待人工 ☐ |
 | §7.5 安装包启动 | `release/win-unpacked/CHM Assistant.exe --remote-debugging-port=9337` + CDP | 页面加载成功、CSP meta 生效、preload API 可用 ✓；安装器安装流程仍待人工 ☐ |
@@ -121,6 +121,8 @@
 | macOS | `pnpm run dist:mac` | DMG/ZIP 安装后启动 | ☐ | |
 | Windows | `pnpm run dist:win` | NSIS 安装后启动 | ☐ | |
 | Linux | `pnpm run dist:linux`（若纳入） | AppImage/deb | ☐ | 可选 |
+
+> 2026-12-05 v0.3.0 macOS x64 自动验证：`dist:mac` 产出 `CHM Assistant-v0.3.0-mac-x64.dmg|.zip` 与 `latest-mac.yml`（0.3.0）；DMG 可挂载、含 `Applications` 与应用；打包应用启动后 `getAppMetadata` 返回 0.3.0 / Electron 41.2.0 / darwin-x64。**人工安装启动仍未签核**。
 
 ---
 
