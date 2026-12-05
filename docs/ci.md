@@ -86,7 +86,9 @@ Tag 校验：`node scripts/check-release-version.mjs`
 
 ## 代码签名（可选）
 
-当前 CI 设置 `CSC_IDENTITY_AUTO_DISCOVERY=false`，产出**未签名**安装包。正式分发见仓库 Secrets（`CSC_LINK`、`APPLE_ID` 等）。
+本项目为个人开源项目，**不提供代码签名，也不做 Apple 公证**（成本原因），CI 设置 `CSC_IDENTITY_AUTO_DISCOVERY=false`，产出未签名安装包。原因、用户侧影响与手动升级方式见 [UNSIGNED_BUILD.md](./UNSIGNED_BUILD.md)。
+
+仓库不配置签名 Secrets；如需自行签名分发，可在自己的构建中设置 `CSC_LINK`、`APPLE_ID` 等变量。
 
 ## 相关文档
 

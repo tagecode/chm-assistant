@@ -49,7 +49,7 @@ CHM parsing is based on [CHMLib](https://github.com/jedwing/CHMLib) (LGPL-2.1), 
 
 Download the installer for your platform from [GitHub Releases](https://github.com/tagecode/chm-assistant/releases).
 
-Asset naming: `CHM Assistant-v{version}-{os}-{arch}.{ext}` (e.g. `CHM Assistant-v0.1.0-win-x64.exe`).
+Asset naming: `CHM-Assistant-v{version}-{os}-{arch}.{ext}` (e.g. `CHM-Assistant-v0.1.0-win-x64.exe`).
 
 ### Quick start
 
@@ -57,11 +57,13 @@ Asset naming: `CHM Assistant-v{version}-{os}-{arch}.{ext}` (e.g. `CHM Assistant-
 2. **Read CHM** — Choose “Open CHM file” on the home screen, or drag a `.chm` onto the window
 3. **Author & compile** — Create or open a project, write Markdown, then compile; the output opens in the built-in reader
 
+> ⚠️ This is a personal open-source project: installers are **not code-signed or notarized**. The OS may warn about an unknown developer, and updates are mostly manual. See [docs/UNSIGNED_BUILD.md](docs/UNSIGNED_BUILD.md) for first-launch steps and how to upgrade.
+
 > **Notes**
 >
 > - Reading CHM **does not** require any compiler
 > - For authoring, official installers bundle `chmcmd`; on Windows you can also point to `hhc.exe` (HTML Help Workshop) in settings
-> - Unsigned macOS builds may need to be allowed once in System Settings on first launch
+> - macOS install steps: [docs/mac-install.md](docs/mac-install.md)
 
 Compiler details: [docs/compiler-setup.md](docs/compiler-setup.md)
 
@@ -118,6 +120,7 @@ Release: bump `version` in `package.json`, push a matching tag (e.g. `v0.1.0`) t
 | [docs/mvp.md](docs/mvp.md)                                           | MVP task list                      |
 | [docs/compiler-setup.md](docs/compiler-setup.md)                     | CHM compiler setup & licensing     |
 | [docs/ci.md](docs/ci.md)                                             | GitHub Actions packaging & release |
+| [docs/UNSIGNED_BUILD.md](docs/UNSIGNED_BUILD.md)                     | Unsigned builds & upgrades         |
 | [docs/mvp-acceptance-checklist.md](docs/mvp-acceptance-checklist.md) | MVP acceptance checklist           |
 | [public/NOTICES.md](public/NOTICES.md)                               | Third-party licenses               |
 

@@ -61,7 +61,7 @@ CHM 解析基于 [CHMLib](https://github.com/jedwing/CHMLib)（LGPL-2.1），通
 
 从 [GitHub Releases](https://github.com/tagecode/chm-assistant/releases) 下载对应平台的安装包。
 
-产物命名：`CHM Assistant-v{version}-{os}-{arch}.{ext}`（例如 `CHM Assistant-v0.1.0-win-x64.exe`）。
+产物命名：`CHM-Assistant-v{version}-{os}-{arch}.{ext}`（例如 `CHM-Assistant-v0.1.0-win-x64.exe`）。
 
 ### 快速上手
 
@@ -69,11 +69,13 @@ CHM 解析基于 [CHMLib](https://github.com/jedwing/CHMLib)（LGPL-2.1），通
 2. **阅读 CHM** — 首页选择「打开 CHM 文件」，或直接拖拽 `.chm` 到窗口
 3. **创作与编译** — 新建或打开创作项目，编写 Markdown 后点击编译；成品会在内置阅读器中打开
 
+> ⚠️ 本项目是个人开源项目，安装包**不做代码签名与 Apple 公证**。系统可能提示“未知开发者”，升级也以手动下载为主；首次打开、自动更新限制与升级方式见 [docs/UNSIGNED_BUILD.md](docs/UNSIGNED_BUILD.md)。
+
 > **说明**
 >
 > - 仅阅读 CHM **不需要**安装任何编译器
 > - 创作模块编译 CHM 时，官方安装包已内置 `chmcmd`；Windows 用户也可在设置中指定 `hhc.exe`（HTML Help Workshop）
-> - macOS 未签名构建首次打开时，需在系统设置中允许运行，详见 [docs/mac-install.md](docs/mac-install.md)
+> - macOS 安装步骤见 [docs/mac-install.md](docs/mac-install.md)
 
 编译器详情：[docs/compiler-setup.md](docs/compiler-setup.md)
 
@@ -129,6 +131,7 @@ pnpm run dev
 | [docs/feature.md](docs/feature.md)                                   | 功能规划                 |
 | [docs/mvp.md](docs/mvp.md)                                           | MVP 任务清单             |
 | [docs/mac-install.md](docs/mac-install.md)                           | macOS 安装与 Gatekeeper 放行 |
+| [docs/UNSIGNED_BUILD.md](docs/UNSIGNED_BUILD.md)                     | 未签名构建与升级             |
 | [docs/compiler-setup.md](docs/compiler-setup.md)                     | CHM 编译器安装与许可         |
 | [docs/ci.md](docs/ci.md)                                             | GitHub Actions 打包与发版 |
 | [docs/mvp-acceptance-checklist.md](docs/mvp-acceptance-checklist.md) | MVP 验收清单             |

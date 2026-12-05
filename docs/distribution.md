@@ -218,9 +218,9 @@ env:
 | `CHOCO_API_KEY` | Chocolatey | 是（推送时） |
 | `SNAPCRAFT_STORE_CREDENTIALS` | Snap | 是（上传时） |
 | `WINGET_TOKEN` | WinGet | 是（Classic PAT，`public_repo`） |
-| `CSC_LINK`、`APPLE_ID` 等 | 代码签名 | 非必须；企业/商店环境更友好 |
+| `CSC_LINK`、`APPLE_ID` 等 | 代码签名 | 否；个人开源项目不签名，见 [UNSIGNED_BUILD.md](./UNSIGNED_BUILD.md) |
 
-代码签名现状见 [ci.md](./ci.md#代码签名可选)：`CSC_IDENTITY_AUTO_DISCOVERY=false`，当前为未签名构建。
+代码签名现状见 [ci.md](./ci.md#代码签名可选)：`CSC_IDENTITY_AUTO_DISCOVERY=false`，当前为未签名构建；用户侧影响见 [UNSIGNED_BUILD.md](./UNSIGNED_BUILD.md)。
 
 ---
 

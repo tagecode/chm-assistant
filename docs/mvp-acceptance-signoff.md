@@ -57,7 +57,7 @@
 | 内置编译器 | `getCompilerStatus` → `chmcmd`，`source:'bundled'`，路径位于 `Contents/Resources/compilers/darwin-x64/chmcmd` ✓ |
 | 打开 GBK CHM | 打开 `test/fixtures/gbk/sample.chm` 成功；标题「GBK 验收样例」、目录 3 节点、正文 135 字符含中文、全文搜索「的」命中 5 条 ✓ |
 | 打包态编译 | CDP 新建临时项目并 `compileProject` → 编译成功（`dist/打包验收.chm`），chmcmd 日志可读 ✓ |
-| 未签名提示 | electron-builder 跳过签名（无 Developer ID），安装分发前需人工签名/公证 ☐ |
+| 未签名提示 | electron-builder 跳过签名（无 Developer ID）；**不签名/不公证为项目既定决策**（个人开源项目，不承担证书费用），用户侧说明见 [UNSIGNED_BUILD.md](./UNSIGNED_BUILD.md) ✓ |
 
 > 附：验收脚本 `electron/mvp-smoke.ts` 的 7.5 检查改为按平台读取更新通道文件（darwin 读 `latest-mac.yml`，其余读 `latest.yml`），修复了 macOS 上「latest.yml 缺失」的误报。
 > 各表 7.1–7.5 中的人工 UI 项（界面观感、安装器向导、三语切换）仍需人工勾选。

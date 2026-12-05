@@ -2,7 +2,7 @@
 
 从 [GitHub Releases](https://github.com/tagecode/chm-assistant/releases) 下载 `.dmg` 或 `.zip`，将 **CHM Assistant** 拖入「应用程序」文件夹即可安装。
 
-当前发布包**未进行 Apple 开发者签名**（见 [ci.md](./ci.md)）。首次打开时，macOS 会提示无法验证开发者并阻止运行，这是正常现象，按下列步骤允许即可。
+当前发布包**未进行 Apple 开发者签名与公证**（原因与通用说明见 [UNSIGNED_BUILD.md](./UNSIGNED_BUILD.md)）。首次打开时，macOS 会提示无法验证开发者并阻止运行，这是正常现象，按下列步骤允许即可。
 
 ## 允许打开应用
 
@@ -23,3 +23,4 @@
 
 - 仅阅读 CHM **不需要**额外安装编译器；创作与编译说明见 [compiler-setup.md](./compiler-setup.md)。
 - 若仍无法启动，请确认下载的是与 Mac 芯片匹配的版本（Apple 芯片选 `arm64`，Intel Mac 选 `x64`）。
+- 未签名构建不支持应用内自动更新，升级方式与常见系统提示见 [UNSIGNED_BUILD.md](./UNSIGNED_BUILD.md)。
