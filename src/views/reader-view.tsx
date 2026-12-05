@@ -250,6 +250,7 @@ function SearchPanel({
   searchProgress,
   hasSearched,
   runFullSearch,
+  cancelSearch,
   openSearchHit,
 }: {
   t: (k: MessageKey, vars?: Record<string, string | number>) => string
@@ -260,6 +261,7 @@ function SearchPanel({
   searchProgress: { scanned: number; total: number } | null
   hasSearched: boolean
   runFullSearch: () => void
+  cancelSearch: () => void
   openSearchHit: (hit: ChmSearchHit) => void
 }) {
   return (
@@ -273,7 +275,8 @@ function SearchPanel({
       />
       {searchBusy ? (
         <div className="space-y-1.5">
-          <p className="text-xs text-muted-foreground">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">
             {searchProgress && searchProgress.total > 0
               ? t('reader.search.progress', {
                   percent: Math.min(
@@ -282,7 +285,17 @@ function SearchPanel({
                   ),
                 })
               : t('reader.searchScanning')}
-          </p>
+            </p>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-6 px-2 text-xs"
+              onClick={cancelSearch}
+            >
+              {t('reader.search.cancel')}
+            </Button>
+          </div>
           <div
             className="h-1 overflow-hidden rounded-full bg-muted"
             role="progressbar"
@@ -405,6 +418,22 @@ export function ReaderView({
   const [currentPath, setCurrentPath] = useState(initial.currentPath)
   const [currentFragment, setCurrentFragment] = useState(initial.currentFragment ?? '')
   const [zoomPercent, setZoomPercent] = useState(initial.zoomPercent)
+
+  // 菜单/快捷键（Cmd/Ctrl +/-/0）通过自定义事件驱动阅读器缩放。
+  useEffect(() => {
+    const onZoom = (event: Event) => {
+      const direction = (event as CustomEvent<string>).detail
+      setZoomPercent((current) =>
+        direction === 'in'
+          ? clampZoom(current + 10)
+          : direction === 'out'
+            ? clampZoom(current - 10)
+            : 100,
+      )
+    }
+    window.addEventListener('chm:reader-zoom', onZoom)
+    return () => window.removeEventListener('chm:reader-zoom', onZoom)
+  }, [])
   const [widthMode, setWidthMode] = useState<ReaderWidthMode>(initial.widthMode)
   /** 当前会话生效的正文编码（会话覆盖 → 按文件记忆 → 全局默认） */
   const [encoding, setEncoding] = useState(readerEncoding)
@@ -724,6 +753,14 @@ export function ReaderView({
     }
   }, [searchQuery, tab.sessionId])
 
+  const cancelSearch = useCallback(() => {
+    searchSeqRef.current += 1
+    setSearchBusy(false)
+    setSearchProgress(null)
+    setHasSearched(false)
+    void window.electronAPI?.cancelChmSearch(tab.sessionId)
+  }, [tab.sessionId])
+
   useEffect(() => {
     searchSeqRef.current += 1
     setSearchBusy(false)
@@ -1010,6 +1047,7 @@ export function ReaderView({
                 searchProgress={searchProgress}
                 hasSearched={hasSearched}
                 runFullSearch={runFullSearch}
+                cancelSearch={cancelSearch}
                 openSearchHit={openSearchHit}
               />
             )}

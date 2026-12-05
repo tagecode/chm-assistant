@@ -169,21 +169,28 @@
 | 标签页语义 | `role=tablist` + `role=tab`（`aria-selected`），关闭按钮独立为真按钮（不再嵌套交互元素），键盘可达 | 标签条 |
 | 首页与可达性 | 「打开 CHM」「最近记录」卡改为可聚焦按钮（Enter/Space），拖入时整窗高亮 + 提示 | 首页 |
 | 项目树 a11y | 重命名/删除 `aria-label` 走 i18n，`focus-within` 时显示操作按钮 | 创作页文件树 |
+| 窗口标题 | 随活动标签切换为「页面名 — CHM 助手」，回到首页恢复「CHM 助手」 | 全局 |
+| 在 Finder 中显示 | 最近记录行 hover 出现按钮，`shell.showItemInFolder` 打开所在目录 | 首页最近记录 |
+| 搜索可取消 | 搜索面板忙碌时显示「取消」，主进程按 session 中断 AbortController | 阅读器搜索 |
+| 阅读缩放快捷键 | `Cmd/Ctrl+0` 重置、`Cmd/Ctrl+=`/`Cmd/Ctrl+-` 缩放，菜单加速键经自定义事件驱动阅读器 | 阅读器 |
+| 快捷键帮助 | `Cmd/Ctrl+/` 打开快捷键总览对话框，命令面板亦可直达 | 全局 |
+| 文件树过滤与 F2 | 顶部筛选框保留命中层级并强制展开，空态提示；文件/文件夹行按 F2 重命名 | 创作页文件树 |
+| 可拖拽分栏 | 文件树 180–420px、预览 25–75%、编译日志 240–560px，支持键盘方向键、双击/回车复位，布局记忆到 `chm:composer-layout` | 创作页 |
 
 ### 验证
 
-- `npx tsc -b`、`pnpm run lint` 0 错误；`test:unit` 81 通过、`test:integration` 6 通过、`test:e2e` 5 通过；`pnpm run build` 成功。
+- `npx tsc -b`、`pnpm run lint` 0 错误；`test:unit` 81 通过、`test:integration` 6 通过、`test:e2e` 7 通过；`pnpm run build` 成功。
+- 第二批真实 Electron 冒烟：窗口标题随标签变化（`document.title` 保持 `CHM Assistant`，`BrowserWindow.setTitle` 已生效）、`Cmd+/` 快捷键对话框、文件树「筛选文件」空态。
 - 真实 Electron（开发版与生产包各跑一遍）脚本化验证：会话恢复 → 编辑产生 dirty 点 → `Cmd+K` 开面板并「保存」出现 toast、dirty 清除 → 关窗出现退出确认 → 取消后窗口仍在 → 不保存后窗口关闭。
 - 进程间细节：修复了「在编辑器中聚焦并产生 dirty 后打开任意 Radix 对话框导致 React 无限更新」的回归——根因是 ComposerView 的句柄注册 effect 依赖了每次渲染都变化的 `handleCompile`/`saveCurrent`，注册/注销反复触发父组件 dirty 集合更新；已改为 ref 转发最新实现、注册仅依赖 `tab.id`，dirty 通过独立回调上报。
 
 ### 尚未落地（建议下一轮）
 
-- `Cmd+0` 重置阅读缩放、`Cmd+Enter` 编译（目前只能从菜单/按钮/命令面板触发）。
-- 搜索的「取消」按钮；查找面板大小写/全词选项。
-- 四栏拖拽与布局记忆、预览滚动同步、文件树过滤/`F2` 重命名/落点指示。
+- 查找面板大小写/全词选项；预览滚动同步。
+- 标签溢出菜单、中键关闭、右键菜单（关闭其他/全部、复制路径）、`Cmd+Shift+T` 重开标签。
 - 阅读位置（滚动进度）持久化；阅读器外观模型收敛为「应用外观 / 页面外观」两组。
-- 首页 IA 重构（去 hero、最近记录单一入口）、窗口标题随标签变化、「在 Finder 中显示」。
-- 全局快捷键帮助页、`prefers-reduced-motion` 与深色下 CHM 页面配色检查。
+- 首页 IA 重构（去 hero、最近记录单一入口）、最近记录行内删除/复制路径。
+- `prefers-reduced-motion` 与深色下 CHM 页面配色检查；设置页搜索。
 
 ## 六、附：本次评审中的「小事实」
 

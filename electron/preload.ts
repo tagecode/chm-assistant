@@ -16,6 +16,8 @@ const electronApi: ElectronApi = {
   minimizeWindow: () => ipcRenderer.invoke('window:minimize'),
   toggleMaximizeWindow: () => ipcRenderer.invoke('window:toggle-maximize'),
   closeWindow: () => ipcRenderer.invoke('window:close'),
+  setWindowTitle: (title) => ipcRenderer.invoke('window:set-title', title),
+  revealPath: (path) => ipcRenderer.invoke('shell:reveal', path),
   confirmCloseWindow: () => ipcRenderer.invoke('app:confirm-close'),
   confirmQuit: () => ipcRenderer.invoke('app:confirm-quit'),
   onCloseRequest: (handler) => {
@@ -94,6 +96,8 @@ const electronApi: ElectronApi = {
   },
   searchChmSession: (sessionId, query) =>
     ipcRenderer.invoke('chm:search', sessionId, query),
+  cancelChmSearch: (sessionId) =>
+    ipcRenderer.invoke('chm:search-cancel', sessionId) as Promise<void>,
   getWorkspaceSession: () => ipcRenderer.invoke('workspace:get'),
   setWorkspaceSession: (session) => ipcRenderer.invoke('workspace:set', session),
   onMenuAction: (handler) => {

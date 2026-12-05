@@ -16,6 +16,7 @@ import {
 } from '@/components/composer/composer-editor'
 import { MarkdownPreviewPane } from '@/components/composer/markdown-preview-pane'
 import { ProjectTree } from '@/components/composer/project-tree'
+import { ResizeHandle } from '@/components/composer/resize-handle'
 import { useAppDialog } from '@/components/app-dialog'
 import { Button } from '@/components/ui/button'
 import {
@@ -100,6 +101,20 @@ function logSourceToMd(sourcePath?: string): string | undefined {
   return p
 }
 
+function readLayoutValue(key: string, fallback: number, min: number, max: number): number {
+  try {
+    const raw = localStorage.getItem('chm:composer-layout')
+    if (!raw) return fallback
+    const parsed = JSON.parse(raw) as Record<string, unknown>
+    const value = parsed[key]
+    return typeof value === 'number' && Number.isFinite(value)
+      ? Math.min(max, Math.max(min, value))
+      : fallback
+  } catch {
+    return fallback
+  }
+}
+
 export interface ComposerTabHandle {
   isDirty: () => boolean
   save: (silent?: boolean) => Promise<boolean>
@@ -125,6 +140,7 @@ export function ComposerView({
   const dialog = useAppDialog()
   const toast = useToast()
   const editorRef = useRef<ComposerEditorHandle>(null)
+  const splitRef = useRef<HTMLDivElement>(null)
   const savingRef = useRef(false)
   const pendingRevealLine = useRef<number | null>(null)
 
@@ -150,6 +166,23 @@ export function ComposerView({
   const [newFolderName, setNewFolderName] = useState('')
   const [createContextNodeId, setCreateContextNodeId] = useState<string | null>(null)
   const [lastImportSnippets, setLastImportSnippets] = useState<string | null>(null)
+
+  const [treeWidth, setTreeWidth] = useState(() => readLayoutValue('treeWidth', 224, 180, 420))
+  const [previewPercent, setPreviewPercent] = useState(() =>
+    readLayoutValue('previewPercent', 50, 25, 75),
+  )
+  const [logWidth, setLogWidth] = useState(() => readLayoutValue('logWidth', 320, 240, 560))
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        'chm:composer-layout',
+        JSON.stringify({ treeWidth, previewPercent, logWidth }),
+      )
+    } catch {
+      // 隐私模式等禁用 storage 时静默忽略，布局退回默认值。
+    }
+  }, [treeWidth, previewPercent, logWidth])
   const [renameOpen, setRenameOpen] = useState(false)
   const [renameNode, setRenameNode] = useState<ProjectTocNode | null>(null)
   const [renameTitle, setRenameTitle] = useState('')
@@ -738,7 +771,10 @@ export function ComposerView({
       ) : null}
 
       <div className="flex min-h-0 flex-1">
-        <aside className="flex min-h-0 w-56 shrink-0 flex-col border-r border-border/60 bg-card/30">
+        <aside
+          className="flex min-h-0 shrink-0 flex-col border-r border-border/60 bg-card/30"
+          style={{ width: treeWidth }}
+        >
           <p className="border-b border-border/40 px-3 py-2 text-xs font-medium text-muted-foreground">
             {t('composer.files')}
           </p>
@@ -758,18 +794,25 @@ export function ComposerView({
             isProtectedNode={(node) => isProjectDocsRootNode(node, config)}
           />
         </aside>
+        <ResizeHandle
+          orientation="vertical"
+          value={treeWidth}
+          min={180}
+          max={420}
+          defaultValue={224}
+          onChange={setTreeWidth}
+          label={t('composer.resizeTree')}
+        />
 
         <div
+          ref={splitRef}
           className={cn(
             'flex min-w-0 flex-1',
             showPreview ? 'flex-row' : 'flex-col',
           )}
         >
           <div
-            className={cn(
-              'flex min-h-0 flex-col',
-              showPreview ? 'w-1/2 min-w-0 border-r border-border/60' : 'flex-1',
-            )}
+            className="flex min-h-0 min-w-0 flex-1 flex-col"
           >
             {activeMdPath ? (
               <p className="shrink-0 border-b border-border/40 px-3 py-1.5 text-xs text-muted-foreground">
@@ -821,7 +864,22 @@ export function ComposerView({
           </div>
 
           {showPreview && activeMdPath ? (
-            <div className="flex w-1/2 min-w-0 flex-col">
+            <ResizeHandle
+              orientation="vertical"
+              value={previewPercent}
+              min={25}
+              max={75}
+              defaultValue={50}
+              scale={() => 100 / Math.max(1, splitRef.current?.clientWidth ?? 800)}
+              onChange={setPreviewPercent}
+              label={t('composer.resizePreview')}
+            />
+          ) : null}
+          {showPreview && activeMdPath ? (
+            <div
+              className="flex min-w-0 flex-col"
+              style={{ width: `${previewPercent}%` }}
+            >
               <p className="shrink-0 border-b border-border/40 px-3 py-1.5 text-xs font-medium text-muted-foreground">
                 {t('composer.preview')}
               </p>
@@ -833,7 +891,22 @@ export function ComposerView({
         </div>
 
         {showCompile ? (
-          <aside className="flex w-80 shrink-0 flex-col border-l border-border/60">
+          <ResizeHandle
+            orientation="vertical"
+            value={logWidth}
+            min={240}
+            max={560}
+            defaultValue={320}
+            invert
+            onChange={setLogWidth}
+            label={t('composer.resizeLog')}
+          />
+        ) : null}
+        {showCompile ? (
+          <aside
+            className="flex shrink-0 flex-col border-l border-border/60"
+            style={{ width: logWidth }}
+          >
             <div className="flex items-center justify-between border-b border-border/40 px-3 py-2">
               <span className="text-xs font-medium">{t('composer.compileLog')}</span>
               <Button

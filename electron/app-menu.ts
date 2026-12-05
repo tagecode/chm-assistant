@@ -13,6 +13,11 @@ export type AppMenuAction =
   | 'close-tab'
   | 'close-window'
   | 'command-palette'
+  | 'compile'
+  | 'shortcuts'
+  | 'reader-zoom-in'
+  | 'reader-zoom-out'
+  | 'reader-zoom-reset'
 
 type MenuLocale = 'zh-Hans' | 'zh-Hant' | 'en'
 
@@ -35,6 +40,8 @@ type MenuLabels = {
   closeTab: string
   closeWindow: string
   commandPalette: string
+  compile: string
+  shortcuts: string
   help: string
   settings: string
   about: string
@@ -65,6 +72,8 @@ const MENU_LABELS: Record<MenuLocale, MenuLabels> = {
     closeTab: '关闭标签',
     closeWindow: '关闭窗口',
     commandPalette: '命令面板',
+    compile: '编译 CHM',
+    shortcuts: '键盘快捷键',
     help: '帮助',
     settings: '设置',
     about: '关于 CHM 助手',
@@ -88,6 +97,8 @@ const MENU_LABELS: Record<MenuLocale, MenuLabels> = {
     closeTab: '關閉分頁',
     closeWindow: '關閉視窗',
     commandPalette: '命令面板',
+    compile: '编译 CHM',
+    shortcuts: '键盘快捷键',
     help: '說明',
     settings: '設定',
     about: '關於 CHM 助手',
@@ -111,6 +122,8 @@ const MENU_LABELS: Record<MenuLocale, MenuLabels> = {
     closeTab: 'Close Tab',
     closeWindow: 'Close Window',
     commandPalette: 'Command Palette',
+    compile: 'Compile CHM',
+    shortcuts: 'Keyboard Shortcuts',
     help: 'Help',
     settings: 'Settings',
     about: 'About CHM Assistant',
@@ -209,6 +222,11 @@ export function rebuildApplicationMenu(
           click: () => sendAction('save'),
         },
         {
+          label: labels.compile,
+          accelerator: 'CmdOrCtrl+Enter',
+          click: () => sendAction('compile'),
+        },
+        {
           label: labels.closeTab,
           accelerator: 'CmdOrCtrl+W',
           click: () => sendAction('close-tab'),
@@ -263,11 +281,29 @@ export function rebuildApplicationMenu(
               { type: 'separator' as const },
             ] satisfies Electron.MenuItemConstructorOptions[])
           : []),
-        { label: labels.resetZoom, role: 'resetZoom' as const },
-        { label: labels.zoomIn, role: 'zoomIn' as const },
-        { label: labels.zoomOut, role: 'zoomOut' as const },
+        {
+          label: labels.resetZoom,
+          accelerator: 'CmdOrCtrl+0',
+          click: () => sendAction('reader-zoom-reset'),
+        },
+        {
+          label: labels.zoomIn,
+          accelerator: 'CmdOrCtrl+=',
+          click: () => sendAction('reader-zoom-in'),
+        },
+        {
+          label: labels.zoomOut,
+          accelerator: 'CmdOrCtrl+-',
+          click: () => sendAction('reader-zoom-out'),
+        },
         { type: 'separator' as const },
         { label: labels.fullscreen, role: 'togglefullscreen' as const },
+        { type: 'separator' as const },
+        {
+          label: labels.shortcuts,
+          accelerator: 'CmdOrCtrl+/',
+          click: () => sendAction('shortcuts'),
+        },
       ],
     },
     ...(!isMac

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type DragEvent } from 'react'
-import { BookOpen, Clock, FolderKanban } from 'lucide-react'
+import { BookOpen, Clock, FolderKanban, FolderOpen } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -280,9 +280,10 @@ export function HomeView({
               const dir = parts.join(separator)
               return (
               <li key={`${item.type}-${item.path}`}>
+                <div className="group flex items-center gap-1 rounded-xl border border-border/60 bg-card/70 py-1.5 pr-2 pl-1 text-sm transition hover:border-primary/30 hover:bg-card hover:shadow-sm">
                 <button
                   type="button"
-                  className="group flex w-full items-center gap-3 rounded-xl border border-border/60 bg-card/70 px-4 py-3 text-left text-sm transition hover:border-primary/30 hover:bg-card hover:shadow-sm"
+                  className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-1.5 text-left"
                   onClick={() => void openRecent(item)}
                 >
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground group-hover:text-primary">
@@ -304,6 +305,18 @@ export function HomeView({
                     {item.type === 'chm' ? 'CHM' : 'PROJ'}
                   </span>
                 </button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
+                  aria-label={t('home.reveal')}
+                  title={t('home.reveal')}
+                  onClick={() => void window.electronAPI?.revealPath(item.path)}
+                >
+                  <FolderOpen className="size-3.5" aria-hidden />
+                </Button>
+                </div>
               </li>
               )
             })}

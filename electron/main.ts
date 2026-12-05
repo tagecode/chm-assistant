@@ -329,6 +329,16 @@ function registerIpcHandlers() {
     mainWindow?.close()
   })
 
+  registerHandler('window:set-title', (_event, title: unknown) => {
+    if (!isBoundedString(title, 200, 1)) return
+    mainWindow?.setTitle(title)
+  })
+
+  registerHandler('shell:reveal', (_event, path: unknown) => {
+    if (!isBoundedString(path, IPC_LIMITS.path, 1)) return
+    shell.showItemInFolder(path)
+  })
+
   registerHandler('app:confirm-close', () => {
     allowClose = true
     mainWindow?.close()
@@ -643,6 +653,12 @@ function registerIpcHandlers() {
       return { ok: true as const, enabled: payload.enabled }
     },
   )
+
+  registerHandler('chm:search-cancel', (_event, sessionId: unknown) => {
+    if (!isSessionId(sessionId)) return
+    chmSearchAbortBySession.get(sessionId)?.abort()
+    chmSearchAbortBySession.delete(sessionId)
+  })
 
   registerHandler('chm:search', async (event, sessionId: string, query: string) => {
     if (!isSessionId(sessionId) || !isBoundedString(query, IPC_LIMITS.query, 1)) {

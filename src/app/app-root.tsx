@@ -17,6 +17,7 @@ import {
   CommandPalette,
   type CommandPaletteItem,
 } from '@/components/command-palette'
+import { ShortcutHelpDialog } from '@/components/shortcut-help-dialog'
 import { ToastProvider } from '@/components/toast'
 import { useToast } from '@/components/toast-context'
 import { I18nProvider, useI18n } from '@/i18n/i18n-context'
@@ -121,6 +122,7 @@ function AppInner() {
   const [closeTabPrompt, setCloseTabPrompt] = useState<{ tabId: string } | null>(null)
   const [dirtyTabIds, setDirtyTabIds] = useState<ReadonlySet<string>>(new Set())
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false)
   const [exitPrompt, setExitPrompt] = useState<{
     mode: 'close' | 'quit'
     tabIds: string[]
@@ -143,6 +145,14 @@ function AppInner() {
   useEffect(() => {
     tabsRef.current = tabs
   }, [tabs])
+
+  // 窗口标题跟随活动标签，任务栏/窗口切换器里能辨认当前文档。
+  const windowTitle =
+    screen === 'workspace' && activeTab ? `${activeTab.title} — CHM 助手` : 'CHM 助手'
+
+  useEffect(() => {
+    void window.electronAPI?.setWindowTitle(windowTitle)
+  }, [windowTitle])
 
   const persistWorkspace = useCallback(
     (nextScreen: typeof screen, nextTabs: WorkspaceTab[], nextActiveId: string | null) => {
@@ -385,6 +395,25 @@ function AppInner() {
             break
           case 'close-window':
             requestExitRef.current('close')
+            break
+          case 'compile': {
+            const tab = tabsRef.current.find((x) => x.id === activeTabId)
+            if (tab?.kind === 'project') {
+              void composerHandles.current.get(tab.id)?.compile()
+            }
+            break
+          }
+          case 'shortcuts':
+            setShortcutHelpOpen(true)
+            break
+          case 'reader-zoom-in':
+          case 'reader-zoom-out':
+          case 'reader-zoom-reset':
+            window.dispatchEvent(
+              new CustomEvent('chm:reader-zoom', {
+                detail: action === 'reader-zoom-in' ? 'in' : action === 'reader-zoom-out' ? 'out' : 'reset',
+              }),
+            )
             break
         }
       })()
@@ -631,6 +660,12 @@ function AppInner() {
         setScreen('workspace')
         return
       }
+      // 浏览器/无菜单环境下兜底打开快捷键帮助；有菜单时由加速键处理。
+      if (event.key === '/' && !window.electronAPI) {
+        event.preventDefault()
+        setShortcutHelpOpen(true)
+        return
+      }
       // 命令面板是幂等「打开」操作，键盘与菜单加速键同时触发也无害。
       if (event.key.toLowerCase() === 'k') {
         event.preventDefault()
@@ -799,6 +834,13 @@ function AppInner() {
       run: () => {
         void activeProjectHandle?.compile()
       },
+    },
+    {
+      id: 'shortcuts',
+      group: 'actions',
+      label: t('shortcuts.title'),
+      shortcut: `${modifier}/`,
+      run: () => setShortcutHelpOpen(true),
     },
     {
       id: 'close-tab',
@@ -1051,6 +1093,7 @@ function AppInner() {
       />
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} items={paletteItems} />
+      <ShortcutHelpDialog open={shortcutHelpOpen} onOpenChange={setShortcutHelpOpen} />
 
       {chmOpening ? (
         <ChmOpeningOverlay

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight, FilePlus, FileText, Folder, FolderPlus, Pencil, Trash2 } from 'lucide-react'
 
+import { Input } from '@/components/ui/input'
 import { useI18n } from '@/i18n/i18n-context'
 import { cn } from '@/lib/utils'
 import type { ProjectTocNode, TocMovePlacement } from '@/shared/project'
@@ -36,6 +37,28 @@ function resolveDropPlacement(
     return { kind: 'before', targetId: node.id }
   }
   return { kind: 'after', targetId: node.id }
+}
+
+/** 保留自身命中或子节点命中的节点，让过滤结果仍保留层级。 */
+function filterTreeNodes(nodes: ProjectTocNode[], query: string): ProjectTocNode[] {
+  const q = query.trim().toLowerCase()
+  if (!q) return nodes
+  const walk = (list: ProjectTocNode[]): ProjectTocNode[] => {
+    const out: ProjectTocNode[] = []
+    for (const node of list) {
+      const selfMatch =
+        node.title.toLowerCase().includes(q) ||
+        (node.mdPath ?? '').toLowerCase().includes(q)
+      const children = node.children ? walk(node.children) : []
+      if (selfMatch) {
+        out.push(node)
+      } else if (children.length > 0) {
+        out.push({ ...node, children })
+      }
+    }
+    return out
+  }
+  return walk(nodes)
 }
 
 function NodeActions({
@@ -160,6 +183,7 @@ function FolderNode({
   depth,
   title,
   hasChildren,
+  forceOpen,
   children,
   node,
   onRename,
@@ -176,6 +200,7 @@ function FolderNode({
   depth: number
   title: string
   hasChildren: boolean
+  forceOpen?: boolean
   children: ReactNode
   node: ProjectTocNode
   onRename?: (node: ProjectTocNode) => void
@@ -210,6 +235,12 @@ function FolderNode({
           className="flex min-w-0 flex-1 items-center gap-1"
           onClick={() => hasChildren && setOpen((v) => !v)}
           disabled={!hasChildren}
+          onKeyDown={(e) => {
+            if (e.key === 'F2' && onRename) {
+              e.preventDefault()
+              onRename(node)
+            }
+          }}
         >
           {hasChildren ? (
             open ? (
@@ -230,7 +261,7 @@ function FolderNode({
           protectedNode={protectedNode}
         />
       </div>
-      {open ? children : null}
+      {open || forceOpen ? children : null}
     </div>
   )
 }
@@ -246,6 +277,7 @@ function TreeNode({
   onContextMenu,
   dragEnabled,
   dropHint,
+  forceOpen,
   onDragStart,
   onDragOver,
   onDragLeave,
@@ -261,6 +293,7 @@ function TreeNode({
   onContextMenu: (e: MouseEvent, node: ProjectTocNode) => void
   dragEnabled: boolean
   dropHint: DropHint
+  forceOpen?: boolean
   onDragStart: (e: DragEvent, node: ProjectTocNode) => void
   onDragOver: (e: DragEvent, node: ProjectTocNode) => void
   onDragLeave: () => void
@@ -294,6 +327,12 @@ function TreeNode({
           type="button"
           className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
           onClick={() => node.mdPath && onSelect(node.mdPath)}
+          onKeyDown={(e) => {
+            if (e.key === 'F2' && onRename) {
+              e.preventDefault()
+              onRename(node)
+            }
+          }}
         >
           <FileText className="size-3.5 shrink-0 opacity-70" />
           <span className="truncate">{node.title}</span>
@@ -313,6 +352,7 @@ function TreeNode({
       depth={depth}
       title={node.title}
       hasChildren={hasChildren}
+      forceOpen={forceOpen}
       node={node}
       onRename={onRename}
       onDelete={onDelete}
@@ -338,6 +378,7 @@ function TreeNode({
           onContextMenu={onContextMenu}
           dragEnabled={dragEnabled}
           dropHint={dropHint}
+          forceOpen={forceOpen}
           onDragStart={onDragStart}
           onDragOver={onDragOver}
           onDragLeave={onDragLeave}
@@ -360,10 +401,13 @@ export function ProjectTree({
   contextMenuLabels,
   isProtectedNode,
 }: ProjectTreeProps) {
+  const { t } = useI18n()
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [dropHint, setDropHint] = useState<DropHint>(null)
   const [contextTarget, setContextTarget] = useState<TreeContextTarget>(null)
+  const [filter, setFilter] = useState('')
   const dragEnabled = Boolean(onMove)
+  const visibleNodes = filterTreeNodes(nodes, filter)
 
   const handleContextMenu = useCallback((e: MouseEvent, node: ProjectTocNode) => {
     if (!onNewPage && !onNewFolder) return
@@ -429,6 +473,15 @@ export function ProjectTree({
         className="flex min-h-0 flex-1 flex-col"
         onContextMenu={handleBlankContextMenu}
       >
+        <div className="border-b border-border/40 px-2 py-1.5">
+          <Input
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            placeholder={t('composer.tree.filter')}
+            aria-label={t('composer.tree.filter')}
+            className="h-7 text-xs"
+          />
+        </div>
         <nav
           className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2"
           onDragEnd={endDrag}
@@ -437,8 +490,12 @@ export function ProjectTree({
             <p className="pointer-events-none px-2 py-4 text-center text-xs text-muted-foreground">
               —
             </p>
+          ) : visibleNodes.length === 0 ? (
+            <p className="pointer-events-none px-2 py-4 text-center text-xs text-muted-foreground">
+              {t('composer.tree.noMatch')}
+            </p>
           ) : (
-            nodes.map((node) => (
+            visibleNodes.map((node) => (
               <TreeNode
                 key={node.id}
                 node={node}
@@ -451,6 +508,7 @@ export function ProjectTree({
                 onContextMenu={handleContextMenu}
                 dragEnabled={dragEnabled}
                 dropHint={dropHint}
+                forceOpen={filter.trim().length > 0}
                 onDragStart={handleDragStart}
                 onDragOver={handleDragOver}
                 onDragLeave={() => setDropHint(null)}

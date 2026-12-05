@@ -190,6 +190,11 @@ export type AppMenuAction =
   | 'close-tab'
   | 'close-window'
   | 'command-palette'
+  | 'compile'
+  | 'shortcuts'
+  | 'reader-zoom-in'
+  | 'reader-zoom-out'
+  | 'reader-zoom-reset'
 
 export interface ElectronApi {
   getAppMetadata: () => Promise<AppMetadata>
@@ -198,6 +203,10 @@ export interface ElectronApi {
   minimizeWindow: () => Promise<void>
   toggleMaximizeWindow: () => Promise<WindowState>
   closeWindow: () => Promise<void>
+  /** 设置窗口标题（随活动标签变化）。 */
+  setWindowTitle: (title: string) => Promise<void>
+  /** 在系统文件管理器中显示指定路径。 */
+  revealPath: (path: string) => Promise<void>
   onWindowStateChange: (handler: (state: WindowState) => void) => () => void
   /** 关窗守卫：主进程拦截关闭后请求渲染进程确认；确认后放行。 */
   confirmCloseWindow: () => Promise<void>
@@ -251,6 +260,8 @@ export interface ElectronApi {
     sessionId: string,
     query: string,
   ) => Promise<ChmSearchHit[]>
+  /** 取消正在进行的全文搜索。 */
+  cancelChmSearch: (sessionId: string) => Promise<void>
   getWorkspaceSession: () => Promise<WorkspaceSession | null>
   setWorkspaceSession: (session: WorkspaceSession | null) => Promise<void>
   onMenuAction: (handler: (action: AppMenuAction) => void) => () => void
