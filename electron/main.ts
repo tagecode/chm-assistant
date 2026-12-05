@@ -75,6 +75,14 @@ import { clampRecentMaxCount } from '../src/shared/recent'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rendererDistPath = path.join(__dirname, '../dist/index.html')
 
+// Windows 上部分 AMD 驱动在 Chromium 探测 DirectComposition 视频叠层能力时会返回
+// E_FAIL，日志形如 "AMD VideoProcessorGetOutputExtension failed: 未指定的错误 (0x80004005)"。
+// 该探测只服务于视频 overlay 路径，失败时 Chromium 会自动回退到普通合成并照常渲染；
+// CHM 阅读器没有视频叠层需求，因此直接关闭这条探测，避免每次启动刷出误导性的 ERROR。
+if (process.platform === 'win32') {
+  app.commandLine.appendSwitch('disable-direct-composition-video-overlays')
+}
+
 function resolveWindowIcon(): string | undefined {
   const candidates = [
     path.join(__dirname, '../build/icon.png'),

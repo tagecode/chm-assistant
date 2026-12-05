@@ -152,7 +152,7 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 | 属性 | 内容 |
 |------|------|
 | 最近评估 | 2026-12-05 |
-| 评估依据 | 仓库实现 + `pnpm run test:mvp`（30 通过 / 0 失败 / 1 跳过，跳过为超大 CHM 人工项；2026-12-05 复核修复见 §11.11～§11.15） |
+| 评估依据 | 仓库实现 + `pnpm run test:mvp`（30 通过 / 0 失败 / 1 跳过，跳过为超大 CHM 人工项；2026-12-05 复核修复见 §11.11～§11.16） |
 | 范围 | §1～§7（不含 §8 Post-MVP） |
 
 ### 11.1 状态图例
@@ -182,7 +182,7 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 
 **里程碑粗估**：M1 阅读 ~100% · M2 搜索/会话 ~100%（5.6 真实进度已补） · M3 创作/编译 ~100%。
 
-**发布建议**：主链路可演示；`test:mvp` 30/0/1 通过（2026-12-05，win32-x64；GBK 打开/目录/正文/全文搜索/页内关键词、目录滚动同步、编译中文闭环均自动通过）。2026-12-05 已修复 4 个 P0（§11.11）、完成 P1/P2 共 6 项（§11.12）、收尾 3 个缺口（§11.13）、IPC 白名单（§11.14）、纯 ASCII 解码修复（§11.15），并产出可启动的 v0.2.0 安装包。请按 [mvp-acceptance-signoff.md](./mvp-acceptance-signoff.md) 完成 §7 人工签核后再标「MVP 可发布」。
+**发布建议**：主链路可演示；`test:mvp` 30/0/1 通过（2026-12-05，win32-x64；GBK 打开/目录/正文/全文搜索/页内关键词、目录滚动同步、编译中文闭环均自动通过）。2026-12-05 已修复 4 个 P0（§11.11）、完成 P1/P2 共 6 项（§11.12）、收尾 3 个缺口（§11.13）、IPC 白名单（§11.14）、纯 ASCII 解码修复（§11.15）、Windows 启动 GPU 探测噪声修复（§11.16），并产出可启动的 v0.2.0 安装包。请按 [mvp-acceptance-signoff.md](./mvp-acceptance-signoff.md) 完成 §7 人工签核后再标「MVP 可发布」。
 
 ### 11.3 §1 工程与架构
 
@@ -337,6 +337,18 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 | 自动编码误判 | 该 CHM 的页面是纯 ASCII，却声明 `charset=Windows-1252`。旧打分只按「汉字数」择优：ASCII 字节按 UTF-16LE 两两组合会产出大量汉字而拿到最高分，且 `encodingCandidates` 对任何偶数长度都把 UTF-16LE 列入候选，于是整页按 UTF-16LE 解码 | `electron/chm-text.ts`：新增 `isPureAscii` 短路（纯 ASCII 直接按 ASCII 返回）；UTF-16LE 候选仅在 `looksLikeUtf16Le`（BOM 或 ASCII+NUL 交错）为真时参与；打分增加控制字符惩罚；meta 声明 `windows-1252/iso-8859-1/latin1` 时改用 cp1252 解码 | `tests/unit/chm-decode.test.ts`「keeps ASCII pages declared as Windows-1252 intact (7-zip.chm regression)」「decodes non-ASCII Windows-1252 text per its meta charset」+ `static.decode.ascii-safe`；打包应用内打开 7-zip.chm 人工复核 |
 
 **修复后仍待处理**：仅 §7 人工签核（含 mac/linux 安装包人工验证）与 §7.4 超大样例（需 `CHM_ASSISTANT_LARGE_SAMPLE`）。
+
+### 11.16 2026-12-05 Windows 启动日志 AMD VideoProcessor 探测噪声
+
+Windows 上部分 AMD 显卡驱动在 Chromium 探测 DirectComposition 视频叠层能力时返回 `E_FAIL`，开发态启动会打印：
+
+```text
+[29736:1205/112203.505:ERROR:ui\gl\direct_composition_support.cc:612] AMD VideoProcessorGetOutputExtension failed: 未指定的错误 (0x80004005)
+```
+
+该探测只用于视频 overlay 路径（`ui/gl/dc_layer_tree.cc` 的 `DCLayerTree::InitializeVideoProcessor`），失败后 Chromium 会调用 `DisableDirectCompositionOverlays()` 回退到普通合成，窗口照常渲染，属于无害日志而非崩溃原因。修复：`electron/main.ts` 在 app ready 之前对 Windows 追加 `app.commandLine.appendSwitch('disable-direct-composition-video-overlays')`，彻底跳过这条探测；CHM 阅读器不涉及视频叠层，无功能损失。
+
+验证：`app.commandLine.hasSwitch()` 探针返回 `true`；`pnpm dev` 正常起窗口、`pnpm run test:e2e` 5 项通过、`pnpm run test:mvp` 30/0/1、`pnpm run build` 通过。若后续需要浏览器视频 overlay 能力（如内嵌视频），删除该开关即可。
 
 
 ---
