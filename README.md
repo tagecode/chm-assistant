@@ -51,6 +51,7 @@
 | `Cmd/Ctrl + 1…9` | 切换到第 N 个标签（`9` 为最后一个） |
 | `Ctrl + Tab` / `Ctrl + Shift + Tab` | 循环切换标签 |
 | `Cmd/Ctrl + F` | 阅读器页内查找（显示命中数） |
+| `Cmd/Ctrl + G` / `Shift + Cmd/Ctrl + G` | 页内查找下一个 / 上一个 |
 | `Cmd/Ctrl + 0` / `=` / `-` | 阅读器缩放重置 / 放大 / 缩小 |
 | `Cmd/Ctrl + Enter` | 编译当前创作项目 |
 | `Cmd/Ctrl + /` | 快捷键帮助 |

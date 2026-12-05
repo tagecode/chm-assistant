@@ -142,8 +142,6 @@ export const zhHant: Record<MessageKey, string> = {
   'composer.importAssets': '匯入資源',
   'composer.importDone': '已匯入並插入',
   'composer.preview': '預覽',
-  'composer.loadEditor': '載入編輯器',
-  'composer.loadEditorHint': '為了節省記憶體，點擊此處後才載入 Monaco 編輯器。',
   'composer.logLine': '行',
 'composer.resizeTree': '調整檔案樹寬度',
 'composer.resizePreview': '調整預覽寬度',

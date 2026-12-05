@@ -152,6 +152,13 @@ export function ComposerView({
     setPreviewScrollLine(line)
   }, [])
 
+  const handlePreviewSyncLine = useCallback((line: number, kind: 'scroll' | 'click') => {
+    const editor = editorRef.current
+    if (!editor) return
+    // 点击预览块时把光标移到对应源码行；仅滚动时只居中视口，不抢焦点。
+    editor.revealLine(line, { focus: kind === 'click' })
+  }, [])
+
   const savingRef = useRef(false)
   const pendingRevealLine = useRef<number | null>(null)
 
@@ -165,7 +172,6 @@ export function ComposerView({
   }, [activeMdPath])
   const [editorReadyPath, setEditorReadyPath] = useState<string | null>(null)
   // 编辑器 chunk 体积较大：先占位，用户点击或从编译日志跳转时才载入
-  const [editorArmed, setEditorArmed] = useState(false)
   const [editorValue, setEditorValue] = useState('')
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -189,18 +195,18 @@ export function ComposerView({
   const [previewPercent, setPreviewPercent] = useState(() =>
     readLayoutValue('previewPercent', 50, 25, 75),
   )
-  const [logWidth, setLogWidth] = useState(() => readLayoutValue('logWidth', 320, 240, 560))
+  const [logHeight, setLogHeight] = useState(() => readLayoutValue('logHeight', 220, 120, 460))
 
   useEffect(() => {
     try {
       localStorage.setItem(
         'chm:composer-layout',
-        JSON.stringify({ treeWidth, previewPercent, logWidth }),
+        JSON.stringify({ treeWidth, previewPercent, logHeight }),
       )
     } catch {
       // 隐私模式等禁用 storage 时静默忽略，布局退回默认值。
     }
-  }, [treeWidth, previewPercent, logWidth])
+  }, [treeWidth, previewPercent, logHeight])
   const [renameOpen, setRenameOpen] = useState(false)
   const [renameNode, setRenameNode] = useState<ProjectTocNode | null>(null)
   const [renameTitle, setRenameTitle] = useState('')
@@ -253,11 +259,6 @@ export function ComposerView({
       cancelled = true
     }
   }, [activeMdPath, rootPath])
-
-  useEffect(() => {
-    // 切换文件时回到「点击后加载」状态；从编译日志跳转行号时直接展开编辑器
-    setEditorArmed(pendingRevealLine.current != null)
-  }, [activeMdPath])
 
   useEffect(() => {
     if (
@@ -840,10 +841,11 @@ export function ComposerView({
           label={t('composer.resizeTree')}
         />
 
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div
           ref={splitRef}
           className={cn(
-            'flex min-w-0 flex-1',
+            'flex min-h-0 min-w-0 flex-1',
             showPreview ? 'flex-row' : 'flex-col',
           )}
         >
@@ -857,40 +859,34 @@ export function ComposerView({
             ) : null}
             <div className="min-h-0 flex-1">
               {activeMdPath ? (
-                editorArmed ? (
-                  editorReadyPath === activeMdPath ? (
-                    <ComposerEditor
-                      key={activeMdPath}
-                      ref={editorRef}
-                      filePath={activeMdPath}
-                      initialValue={editorValue}
-                      onChange={(v) => {
-                        setEditorValue(v)
-                        setDirty(true)
-                      }}
-                      onSave={handleEditorSave}
-                      onScrollLine={handleEditorScrollLine}
-                      loadingLabel={t('app.loading')}
-                    />
-                  ) : (
-                    <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-                      {t('app.loading')}
-                    </div>
-                  )
+                editorReadyPath === activeMdPath ? (
+                  <ComposerEditor
+                    key={activeMdPath}
+                    ref={editorRef}
+                    filePath={activeMdPath}
+                    initialValue={editorValue}
+                    onChange={(v) => {
+                      setEditorValue(v)
+                      setDirty(true)
+                    }}
+                    onSave={handleEditorSave}
+                    onScrollLine={handleEditorScrollLine}
+                    loadingLabel={t('app.loading')}
+                  />
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => setEditorArmed(true)}
-                    className="flex h-full w-full flex-col items-center justify-center gap-2 px-6 text-center text-sm text-muted-foreground transition-colors hover:bg-accent/40"
+                  <div
+                    className="flex h-full flex-col gap-2 p-4"
+                    role="status"
+                    aria-label={t('app.loading')}
                   >
-                    <FileText aria-hidden className="size-6" />
-                    <span className="font-medium text-foreground">
-                      {t('composer.loadEditor')}
-                    </span>
-                    <span className="max-w-sm text-xs">
-                      {t('composer.loadEditorHint')}
-                    </span>
-                  </button>
+                    {[72, 88, 64, 80, 56, 76].map((width, index) => (
+                      <div
+                        key={index}
+                        className="h-3.5 animate-pulse rounded bg-muted"
+                        style={{ width: `${width}%` }}
+                      />
+                    ))}
+                  </div>
                 )
               ) : (
                 <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
@@ -931,6 +927,7 @@ export function ComposerView({
                   html={previewHtml}
                   scrollLine={showPreview ? previewScrollLine : undefined}
                   title={t('composer.previewFrameTitle')}
+                  onSyncLine={handlePreviewSyncLine}
                 />
               </div>
             </div>
@@ -939,20 +936,20 @@ export function ComposerView({
 
         {showCompile ? (
           <ResizeHandle
-            orientation="vertical"
-            value={logWidth}
-            min={240}
-            max={560}
-            defaultValue={320}
+            orientation="horizontal"
+            value={logHeight}
+            min={120}
+            max={460}
+            defaultValue={220}
             invert
-            onChange={setLogWidth}
+            onChange={setLogHeight}
             label={t('composer.resizeLog')}
           />
         ) : null}
         {showCompile ? (
-          <aside
-            className="flex shrink-0 flex-col border-l border-border/60"
-            style={{ width: logWidth }}
+          <section
+            className="flex shrink-0 flex-col border-t border-border/60"
+            style={{ height: logHeight }}
           >
             <div className="flex items-center justify-between gap-2 border-b border-border/40 px-3 py-2">
               <div className="flex min-w-0 items-baseline gap-2">
@@ -1026,8 +1023,9 @@ export function ComposerView({
                 })
               )}
             </ul>
-          </aside>
+          </section>
         ) : null}
+        </div>
       </div>
 
       <UnsavedChangesDialog

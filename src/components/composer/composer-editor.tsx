@@ -14,7 +14,7 @@ import type { editor } from 'monaco-editor'
 const MonacoEditor = lazy(() => import('./monaco-bundle'))
 
 export interface ComposerEditorHandle {
-  revealLine: (line: number) => void
+  revealLine: (line: number, options?: { focus?: boolean }) => void
   insertAtCursor: (text: string) => void
   focus: () => void
   getValue: () => string
@@ -91,12 +91,12 @@ export const ComposerEditor = forwardRef<ComposerEditorHandle, ComposerEditorPro
       getValue() {
         return editorRef.current?.getValue() ?? ''
       },
-      revealLine(line: number) {
+      revealLine(line: number, options?: { focus?: boolean }) {
         const ed = editorRef.current
         if (!ed) return
         ed.revealLineInCenter(Math.max(1, line))
         ed.setPosition({ lineNumber: Math.max(1, line), column: 1 })
-        ed.focus()
+        if (options?.focus !== false) ed.focus()
       },
       insertAtCursor(text: string) {
         const ed = editorRef.current

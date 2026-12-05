@@ -737,6 +737,15 @@ export function ReaderView({
     [findQuery, findOptions],
   )
 
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const direction = (event as CustomEvent<'next' | 'prev'>).detail
+      runFind(direction !== 'prev')
+    }
+    window.addEventListener('chm:reader-find', handler)
+    return () => window.removeEventListener('chm:reader-find', handler)
+  }, [runFind])
+
   const changeFindOptions = useCallback(
     (next: FindOptions) => {
       setFindOptions(next)

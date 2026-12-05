@@ -15,6 +15,8 @@ export type AppMenuAction =
   | 'close-window'
   | 'command-palette'
   | 'compile'
+  | 'find-next'
+  | 'find-prev'
   | 'shortcuts'
   | 'reader-zoom-in'
   | 'reader-zoom-out'
@@ -38,6 +40,8 @@ type MenuLabels = {
   resetZoom: string
   fullscreen: string
   save: string
+  findNext: string
+  findPrev: string
   closeTab: string
   closeWindow: string
   commandPalette: string
@@ -71,6 +75,8 @@ const MENU_LABELS: Record<MenuLocale, MenuLabels> = {
     resetZoom: '重置缩放',
     fullscreen: '全屏',
     save: '保存',
+    findNext: '查找下一个',
+    findPrev: '查找上一个',
     closeTab: '关闭标签',
     closeWindow: '关闭窗口',
     commandPalette: '命令面板',
@@ -97,6 +103,8 @@ const MENU_LABELS: Record<MenuLocale, MenuLabels> = {
     resetZoom: '重設縮放',
     fullscreen: '全螢幕',
     save: '儲存',
+    findNext: '尋找下一個',
+    findPrev: '尋找上一個',
     closeTab: '關閉分頁',
     closeWindow: '關閉視窗',
     commandPalette: '命令面板',
@@ -123,6 +131,8 @@ const MENU_LABELS: Record<MenuLocale, MenuLabels> = {
     resetZoom: 'Reset Zoom',
     fullscreen: 'Toggle Full Screen',
     save: 'Save',
+    findNext: 'Find Next',
+    findPrev: 'Find Previous',
     closeTab: 'Close Tab',
     closeWindow: 'Close Window',
     commandPalette: 'Command Palette',
@@ -271,6 +281,17 @@ export function rebuildApplicationMenu(
         { role: 'copy' as const },
         { role: 'paste' as const },
         { role: 'selectAll' as const },
+        { type: 'separator' as const },
+        {
+          label: labels.findNext,
+          accelerator: 'CmdOrCtrl+G',
+          click: () => sendAction('find-next'),
+        },
+        {
+          label: labels.findPrev,
+          accelerator: 'CmdOrCtrl+Shift+G',
+          click: () => sendAction('find-prev'),
+        },
       ],
     },
     {

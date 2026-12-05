@@ -145,9 +145,6 @@ export const en: Record<MessageKey, string> = {
   'composer.importAssets': 'Import assets',
   'composer.importDone': 'Imported and inserted',
   'composer.preview': 'Preview',
-  'composer.loadEditor': 'Load editor',
-  'composer.loadEditorHint':
-    'The Monaco editor loads only after you click here, to keep memory usage low.',
   'composer.logLine': 'line',
 'composer.resizeTree': 'Resize file tree',
 'composer.resizePreview': 'Resize preview',

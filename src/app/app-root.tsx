@@ -450,6 +450,14 @@ function AppInner() {
           case 'shortcuts':
             setShortcutHelpOpen(true)
             break
+          case 'find-next':
+          case 'find-prev':
+            window.dispatchEvent(
+              new CustomEvent('chm:reader-find', {
+                detail: action === 'find-next' ? 'next' : 'prev',
+              }),
+            )
+            break
           case 'reader-zoom-in':
           case 'reader-zoom-out':
           case 'reader-zoom-reset':

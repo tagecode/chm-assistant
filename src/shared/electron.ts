@@ -198,6 +198,8 @@ export type AppMenuAction =
   | 'command-palette'
   | 'reopen-tab'
   | 'compile'
+  | 'find-next'
+  | 'find-prev'
   | 'shortcuts'
   | 'reader-zoom-in'
   | 'reader-zoom-out'
