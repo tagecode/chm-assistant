@@ -1,42 +1,44 @@
-# 图标规范（A 方向：暖色品牌）
+# 图标规范（暖色品牌）
 
-> 背景：原图标是暖棕/金（色相 28–70°），界面主色是冷板岩蓝（色相 255°），相差约 200°。
-> 2026-12-05 起界面 token 改为暖色系，图标与界面共用同一品牌色相。
+> 背景：图标是暖棕/金（色相 28–70°），界面主色原为冷板岩蓝（色相 255°），相差约 200°。
+> 2026-12-05 起界面 token 改为暖色系（`src/index.css`），与图标共用同一品牌色相。
 
-## 品牌色板
+## 当前图标
+
+- `resources/icons/icon.png`：原始插画（书页 + 羽毛 + CHM 字样），保留原画稿，仅将外部白底转透明
+  - 1254×1254，RGBA，四角与外部区域 alpha = 0，约 45% 像素透明
+  - 处理方式：从四边泛洪填充去除近白背景，并对紧邻透明区的浅色像素做 alpha 软化，避免白边
+- `build/` 下 `icon.icns`、`icon.ico`、`icon.png`、`icons/*` 均由 `pnpm run icons:generate` 生成并提交
+
+## 品牌色板（取自图标）
 
 | 名称 | 值 | 用途 |
 |---|---|---|
-| 深咖 `frame-deep` | `#3E2410` | squircle 底部 |
-| 棕 `frame` | `#5A3418` | squircle 主体（顶 `#7C4A22` 渐变） |
-| 纸 `paper` | `#FBF4E7` → `#EBDCC3` | 书页 |
-| 羽金 `quill` | `#E7BE7A` → `#C98A3F` | 羽毛、强调 |
-| 墨 `ink` | `oklch(0.42 0.06 55)` | 界面主按钮/链接（见 `src/index.css:13`） |
+| 深咖 | `#4E2E17` | 方形底、文字 |
+| 棕 | `#7C4A22` | 方形主体 |
+| 纸 | `#F4EAD9` | 书页 |
+| 羽金 | `#D8A45C` | 羽毛、强调 |
+| 墨 | `oklch(0.42 0.06 55)` | 界面主按钮/链接（`src/index.css:13`） |
 
-## 尺寸与网格
+## 平台尺寸
 
-- 母版 1024×1024，透明背景，**不画白底**
-- squircle 圆角 229px（约 22.4%），与 macOS Big Sur 图标网格一致
-- 内容（书页 + 羽毛）距边缘 ≥ 100px；书页占宽约 55%
-- 生成：`16 / 32 / 64 / 128 / 256 / 512 / 1024` 七档；16、32 单独手绘（不缩放）
+| 平台 | 产物 | 尺寸 |
+|---|---|---|
+| macOS | `build/icon.icns` | 16–1024（10 档） |
+| Windows | `build/icon.ico` | 16/32/48/64/128/256 |
+| Linux | `build/icons/*.png` | 16–512 |
+| 通用回退 | `build/icon.png` | 1024 |
 
-## 绘制规则
+## 后续修改规则
 
-1. 只允许 3 个主色 + 1 个高光；禁止第二种渐变方向
-2. 不使用文字（CHM 字样在 16px 不可读，且挤压构图）；品牌识别交给“翻页书 + 羽毛”剪影
-3. 单方向渐变亮度差 ≤ 10%；禁止外投影、内发光、高光反光点
-4. 深色背景上加 1px 内描边 `rgba(255,255,255,0.08)`，避免在深色 Dock 上糊边
-5. 16px 版本：书页保留 1px 亮边，羽毛简化为 1 条斜线，不加细节
-
-## 当前草案
-
-- `docs/brand/icon-draft.svg`：矢量源（可编辑）
-- `docs/brand/icon-draft-1024.png`：1024 透明底 PNG 预览
-- 草案是方向验证稿，**未替换** `resources/icons/icon.png`
+1. 保留原始插画的暖棕/金配色；新增元素优先使用上表四色
+2. 源图必须透明底；若新源图带白底，按「四边泛洪 + 边缘 alpha 软化」处理后再生成
+3. 不修改 `build/` 下产物以外的打包配置；electron-builder 通过 `buildResources` 自动取用
+4. 替换后跑 `pnpm run icons:generate`，再提交 `resources/icons/icon.png` 与 `build/` 变更
 
 ## 替换流程
 
-1. 用 `docs/brand/icon-draft.svg` 作为起点细化（或直接使用）
-2. 导出 1024 透明 PNG，覆盖 `resources/icons/icon.png`
-3. `pnpm run icons:generate` → 提交 `build/` 下 icns/ico/png 变更
-4. 跑 `pnpm test` 与 `pnpm run test:mvp`，确认打包图标正常
+1. 替换 `resources/icons/icon.png`（1024+ 正方形、透明底）
+2. `pnpm run icons:generate`
+3. `npx electron-builder --mac --dir` 抽查 `.app/Contents/Resources/icon.icns` 与 `build/icon.icns` 哈希一致
+4. 提交并跑 `pnpm test`
