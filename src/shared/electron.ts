@@ -186,6 +186,10 @@ export type AppMenuAction =
   | 'go-home'
   | 'settings'
   | 'about'
+  | 'save'
+  | 'close-tab'
+  | 'close-window'
+  | 'command-palette'
 
 export interface ElectronApi {
   getAppMetadata: () => Promise<AppMetadata>
@@ -195,6 +199,11 @@ export interface ElectronApi {
   toggleMaximizeWindow: () => Promise<WindowState>
   closeWindow: () => Promise<void>
   onWindowStateChange: (handler: (state: WindowState) => void) => () => void
+  /** 关窗守卫：主进程拦截关闭后请求渲染进程确认；确认后放行。 */
+  confirmCloseWindow: () => Promise<void>
+  confirmQuit: () => Promise<void>
+  onCloseRequest: (handler: () => void) => () => void
+  onQuitRequest: (handler: () => void) => () => void
   getPathsForFileList: (files: File[]) => Promise<string[]>
   getSettings: () => Promise<AppSettings>
   setTheme: (theme: ThemeMode) => Promise<ThemeMode>

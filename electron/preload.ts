@@ -16,6 +16,22 @@ const electronApi: ElectronApi = {
   minimizeWindow: () => ipcRenderer.invoke('window:minimize'),
   toggleMaximizeWindow: () => ipcRenderer.invoke('window:toggle-maximize'),
   closeWindow: () => ipcRenderer.invoke('window:close'),
+  confirmCloseWindow: () => ipcRenderer.invoke('app:confirm-close'),
+  confirmQuit: () => ipcRenderer.invoke('app:confirm-quit'),
+  onCloseRequest: (handler) => {
+    const listener = () => handler()
+    ipcRenderer.on('app:close-request', listener)
+    return () => {
+      ipcRenderer.removeListener('app:close-request', listener)
+    }
+  },
+  onQuitRequest: (handler) => {
+    const listener = () => handler()
+    ipcRenderer.on('app:quit-request', listener)
+    return () => {
+      ipcRenderer.removeListener('app:quit-request', listener)
+    }
+  },
   onWindowStateChange: (handler) => {
     const listener = (_event: unknown, state: WindowState) => handler(state)
     ipcRenderer.on('window:state-changed', listener)

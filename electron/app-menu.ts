@@ -9,6 +9,10 @@ export type AppMenuAction =
   | 'go-home'
   | 'settings'
   | 'about'
+  | 'save'
+  | 'close-tab'
+  | 'close-window'
+  | 'command-palette'
 
 type MenuLocale = 'zh-Hans' | 'zh-Hant' | 'en'
 
@@ -27,6 +31,10 @@ type MenuLabels = {
   zoomOut: string
   resetZoom: string
   fullscreen: string
+  save: string
+  closeTab: string
+  closeWindow: string
+  commandPalette: string
   help: string
   settings: string
   about: string
@@ -53,6 +61,10 @@ const MENU_LABELS: Record<MenuLocale, MenuLabels> = {
     zoomOut: '缩小',
     resetZoom: '重置缩放',
     fullscreen: '全屏',
+    save: '保存',
+    closeTab: '关闭标签',
+    closeWindow: '关闭窗口',
+    commandPalette: '命令面板',
     help: '帮助',
     settings: '设置',
     about: '关于 CHM 助手',
@@ -72,6 +84,10 @@ const MENU_LABELS: Record<MenuLocale, MenuLabels> = {
     zoomOut: '縮小',
     resetZoom: '重設縮放',
     fullscreen: '全螢幕',
+    save: '儲存',
+    closeTab: '關閉分頁',
+    closeWindow: '關閉視窗',
+    commandPalette: '命令面板',
     help: '說明',
     settings: '設定',
     about: '關於 CHM 助手',
@@ -91,6 +107,10 @@ const MENU_LABELS: Record<MenuLocale, MenuLabels> = {
     zoomOut: 'Zoom Out',
     resetZoom: 'Reset Zoom',
     fullscreen: 'Toggle Full Screen',
+    save: 'Save',
+    closeTab: 'Close Tab',
+    closeWindow: 'Close Window',
+    commandPalette: 'Command Palette',
     help: 'Help',
     settings: 'Settings',
     about: 'About CHM Assistant',
@@ -184,12 +204,33 @@ export function rebuildApplicationMenu(
         },
         { type: 'separator' },
         {
+          label: labels.save,
+          accelerator: 'CmdOrCtrl+S',
+          click: () => sendAction('save'),
+        },
+        {
+          label: labels.closeTab,
+          accelerator: 'CmdOrCtrl+W',
+          click: () => sendAction('close-tab'),
+        },
+        {
+          label: labels.commandPalette,
+          accelerator: 'CmdOrCtrl+K',
+          click: () => sendAction('command-palette'),
+        },
+        { type: 'separator' },
+        {
           label: labels.goHome,
           accelerator: 'CmdOrCtrl+Shift+H',
           click: () => sendAction('go-home'),
         },
         { type: 'separator' },
-        isMac ? { role: 'close' as const } : { role: 'quit' as const },
+        {
+          label: labels.closeWindow,
+          accelerator: 'CmdOrCtrl+Shift+W',
+          click: () => sendAction('close-window'),
+        },
+        ...(isMac ? [] : [{ role: 'quit' as const }]),
       ],
     },
     {
@@ -235,7 +276,10 @@ export function rebuildApplicationMenu(
             label: labels.window,
             submenu: [
               { role: 'minimize' as const },
-              { role: 'close' as const },
+              {
+                label: labels.closeWindow,
+                click: () => sendAction('close-window'),
+              },
             ],
           },
           {

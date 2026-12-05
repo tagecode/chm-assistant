@@ -15,6 +15,8 @@ interface UnsavedChangesDialogProps {
   onOpenChange: (open: boolean) => void
   titleKey?: MessageKey
   descriptionKey: MessageKey
+  /** 覆盖描述文案（例如退出时按未保存项目数动态生成）。 */
+  description?: string
   saveLabelKey: MessageKey
   onCancel: () => void
   onDiscard: () => void
@@ -26,6 +28,7 @@ export function UnsavedChangesDialog({
   onOpenChange,
   titleKey = 'composer.unsavedLeaveTitle',
   descriptionKey,
+  description,
   saveLabelKey,
   onCancel,
   onDiscard,
@@ -38,7 +41,7 @@ export function UnsavedChangesDialog({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>{t(titleKey)}</DialogTitle>
-          <DialogDescription>{t(descriptionKey)}</DialogDescription>
+          <DialogDescription>{description ?? t(descriptionKey)}</DialogDescription>
         </DialogHeader>
         <DialogFooter className="flex-row flex-wrap justify-end gap-2 sm:gap-2">
           <Button variant="outline" onClick={onCancel}>

@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { useI18n } from '@/i18n/i18n-context'
+import { cn } from '@/lib/utils'
 import type { RecentEntry } from '@/shared/electron'
 import type { WorkspaceTab } from '@/types/workspace'
 
@@ -46,6 +47,7 @@ export function HomeView({
   const [pickedDir, setPickedDir] = useState<string | null>(null)
   const [projectTitle, setProjectTitle] = useState('')
   const [createError, setCreateError] = useState<string | null>(null)
+  const [dragActive, setDragActive] = useState(false)
 
   const handleOpenChm = useCallback(async () => {
     const api = window.electronAPI
@@ -143,9 +145,22 @@ export function HomeView({
 
   return (
     <div
-      className="mx-auto flex min-h-full max-w-5xl flex-col gap-10 px-6 py-12"
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => void handleDrop(e)}
+      className={cn(
+        'mx-auto flex min-h-full max-w-5xl flex-col gap-10 rounded-2xl px-6 py-12 transition-colors',
+        dragActive && 'bg-primary/5 ring-2 ring-primary/40 ring-inset',
+      )}
+      onDragOver={(e) => {
+        e.preventDefault()
+        if (e.dataTransfer.types.includes('Files')) setDragActive(true)
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget.contains(e.relatedTarget as Node | null)) return
+        setDragActive(false)
+      }}
+      onDrop={(e) => {
+        setDragActive(false)
+        void handleDrop(e)
+      }}
     >
       <header className="space-y-3 rounded-2xl border border-border/60 bg-gradient-to-br from-card via-card to-accent/50 px-6 py-8 shadow-sm">
         <p className="text-xs font-semibold uppercase tracking-wider text-primary">
@@ -159,8 +174,17 @@ export function HomeView({
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card
-          className="flex h-full cursor-pointer flex-col border-border/70 bg-card/80 transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+          role="button"
+          tabIndex={0}
+          aria-label={t('home.openChm')}
+          className="flex h-full cursor-pointer flex-col border-border/70 bg-card/80 transition outline-none hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring"
           onClick={() => void handleOpenChm()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              void handleOpenChm()
+            }
+          }}
         >
           <CardHeader>
             <span className="mb-3 flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -197,13 +221,25 @@ export function HomeView({
           </CardFooter>
         </Card>
         <Card
-          className="flex h-full cursor-pointer flex-col border-border/70 bg-card/80 transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+          role="button"
+          tabIndex={0}
+          aria-label={t('home.recent')}
+          className="flex h-full cursor-pointer flex-col border-border/70 bg-card/80 transition outline-none hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring"
           onClick={() =>
             document.getElementById('home-recent')?.scrollIntoView({
               behavior: 'smooth',
               block: 'start',
             })
           }
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              document.getElementById('home-recent')?.scrollIntoView({
+                behavior: 'smooth',
+                block: 'start',
+              })
+            }
+          }}
         >
           <CardHeader>
             <span className="mb-3 flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -215,7 +251,9 @@ export function HomeView({
         </Card>
       </div>
 
-      <p className="text-center text-sm text-muted-foreground">{t('home.dropHint')}</p>
+      <p className="text-center text-sm text-muted-foreground">
+        {dragActive ? t('home.dropActive') : t('home.dropHint')}
+      </p>
 
       <section id="home-recent" className="scroll-mt-8 space-y-3">
         <div className="flex items-center justify-between">

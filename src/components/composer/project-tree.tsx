@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight, FilePlus, FileText, Folder, FolderPlus, Pencil, Trash2 } from 'lucide-react'
 
+import { useI18n } from '@/i18n/i18n-context'
 import { cn } from '@/lib/utils'
 import type { ProjectTocNode, TocMovePlacement } from '@/shared/project'
 
@@ -48,14 +49,15 @@ function NodeActions({
   onDelete?: (node: ProjectTocNode) => void
   protectedNode?: boolean
 }) {
+  const { t } = useI18n()
   if (protectedNode || (!onRename && !onDelete)) return null
   return (
-    <span className="ml-auto flex shrink-0 gap-0.5 opacity-0 group-hover:opacity-100">
+    <span className="ml-auto flex shrink-0 gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
       {onRename ? (
         <button
           type="button"
           className="rounded p-0.5 hover:bg-muted"
-          aria-label="rename"
+          aria-label={t('composer.tree.rename')}
           onClick={(e) => {
             e.stopPropagation()
             onRename(node)
@@ -68,7 +70,7 @@ function NodeActions({
         <button
           type="button"
           className="rounded p-0.5 hover:bg-destructive/20"
-          aria-label="delete"
+          aria-label={t('composer.tree.confirmDeleteAction')}
           onClick={(e) => {
             e.stopPropagation()
             onDelete(node)

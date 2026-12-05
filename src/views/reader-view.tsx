@@ -13,6 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useToast } from '@/components/toast-context'
 import { useI18n } from '@/i18n/i18n-context'
 import type { MessageKey } from '@/i18n/zh-Hans'
 import { buildChmPageUrl } from '@/lib/chm-url'
@@ -28,7 +29,8 @@ import type { ChmSearchHit, ChmTocItem, ReaderSidePanel, ReaderWidthMode } from 
 import { FIND_HOTKEY_CHANNEL, type FindHotkeyMessage } from '@/shared/find'
 import type { ReaderUiState, WorkspaceTab } from '@/types/workspace'
 
-const SIDE_PANELS: ReaderSidePanel[] = ['toc', 'index', 'search', 'bookmarks']
+// 书签功能尚未实现：不展示空壳入口，避免点进去只有占位文案。
+const SIDE_PANELS: ReaderSidePanel[] = ['toc', 'index', 'search']
 
 const ENCODING_OPTIONS: { value: string; labelKey: MessageKey }[] = [
   { value: 'auto', labelKey: 'reader.encoding.auto' },
@@ -195,13 +197,15 @@ function FindBar({
   findInputRef,
   runFind,
   onClose,
+  findResult,
 }: {
-  t: (k: MessageKey) => string
+  t: (k: MessageKey, vars?: Record<string, string | number>) => string
   findQuery: string
   setFindQuery: (s: string) => void
   findInputRef: React.RefObject<HTMLInputElement | null>
   runFind: (forward: boolean) => void
   onClose: () => void
+  findResult: { index: number; total: number } | null
 }) {
   return (
     <div className="flex items-center gap-2 border-b border-border/60 bg-muted/30 px-3 py-2">
@@ -215,6 +219,15 @@ function FindBar({
           if (e.key === 'Enter') runFind(!e.shiftKey)
         }}
       />
+      {findQuery.trim() ? (
+        findResult && findResult.total > 0 ? (
+          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+            {findResult.index + 1} / {findResult.total}
+          </span>
+        ) : findResult ? (
+          <span className="shrink-0 text-xs text-destructive">{t('reader.find.noMatch')}</span>
+        ) : null
+      ) : null}
       <Button type="button" size="sm" variant="outline" onClick={() => runFind(false)}>
         {t('reader.findPrev')}
       </Button>
@@ -235,15 +248,17 @@ function SearchPanel({
   searchBusy,
   searchHits,
   searchProgress,
+  hasSearched,
   runFullSearch,
   openSearchHit,
 }: {
-  t: (k: MessageKey) => string
+  t: (k: MessageKey, vars?: Record<string, string | number>) => string
   searchQuery: string
   setSearchQuery: (s: string) => void
   searchBusy: boolean
   searchHits: ChmSearchHit[]
   searchProgress: { scanned: number; total: number } | null
+  hasSearched: boolean
   runFullSearch: () => void
   openSearchHit: (hit: ChmSearchHit) => void
 }) {
@@ -257,17 +272,55 @@ function SearchPanel({
         runFullSearch={runFullSearch}
       />
       {searchBusy ? (
-        <p className="text-xs text-muted-foreground">
-          {searchProgress
-            ? t('reader.searchProgress')
-                .replace('{scanned}', String(searchProgress.scanned))
-                .replace('{total}', String(searchProgress.total))
-            : t('reader.searchScanning')}
-        </p>
+        <div className="space-y-1.5">
+          <p className="text-xs text-muted-foreground">
+            {searchProgress && searchProgress.total > 0
+              ? t('reader.search.progress', {
+                  percent: Math.min(
+                    99,
+                    Math.round((searchProgress.scanned / searchProgress.total) * 100),
+                  ),
+                })
+              : t('reader.searchScanning')}
+          </p>
+          <div
+            className="h-1 overflow-hidden rounded-full bg-muted"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={
+              searchProgress && searchProgress.total > 0
+                ? Math.min(
+                    99,
+                    Math.round((searchProgress.scanned / searchProgress.total) * 100),
+                  )
+                : 0
+            }
+          >
+            <div
+              className="h-full rounded-full bg-primary transition-[width] duration-200"
+              style={{
+                width: `${
+                  searchProgress && searchProgress.total > 0
+                    ? Math.min(
+                        99,
+                        Math.round((searchProgress.scanned / searchProgress.total) * 100),
+                      )
+                    : 8
+                }%`,
+              }}
+            />
+          </div>
+        </div>
+      ) : !hasSearched ? (
+        <p className="text-xs text-muted-foreground">{t('reader.searchPlaceholder')}</p>
       ) : searchHits.length === 0 ? (
-        <p className="text-xs text-muted-foreground">{t('reader.searchEmpty')}</p>
+        <p className="text-xs text-muted-foreground">{t('reader.search.empty')}</p>
       ) : (
         <ul className="space-y-2">
+          <li className="text-xs text-muted-foreground">
+            {t('reader.search.total', { count: searchHits.length })}
+          </li>
           {searchHits.map((hit) => (
             <li key={`${hit.path}-${hit.title}`}>
               <button
@@ -297,7 +350,7 @@ function SearchQueryForm({
   searchBusy,
   runFullSearch,
 }: {
-  t: (k: MessageKey) => string
+  t: (k: MessageKey, vars?: Record<string, string | number>) => string
   searchQuery: string
   setSearchQuery: (s: string) => void
   searchBusy: boolean
@@ -340,11 +393,15 @@ export function ReaderView({
 }) {
   const { t } = useI18n()
   const dialog = useAppDialog()
+  const toast = useToast()
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const tabRef = useRef(tab)
   tabRef.current = tab
   const initial = defaultReaderUi(tab)
-  const [side, setSide] = useState<ReaderSidePanel>(initial.sidePanel)
+  // 旧会话可能把书签页签持久化下来；书签功能未上线时回退到目录。
+  const [side, setSide] = useState<ReaderSidePanel>(
+    initial.sidePanel === 'bookmarks' ? 'toc' : initial.sidePanel,
+  )
   const [currentPath, setCurrentPath] = useState(initial.currentPath)
   const [currentFragment, setCurrentFragment] = useState(initial.currentFragment ?? '')
   const [zoomPercent, setZoomPercent] = useState(initial.zoomPercent)
@@ -355,6 +412,7 @@ export function ReaderView({
 
   const [findOpen, setFindOpen] = useState(false)
   const [findQuery, setFindQuery] = useState('')
+  const [findResult, setFindResult] = useState<{ index: number; total: number } | null>(null)
   const findInputRef = useRef<HTMLInputElement>(null)
 
   const [searchQuery, setSearchQuery] = useState('')
@@ -364,6 +422,7 @@ export function ReaderView({
     scanned: number
     total: number
   } | null>(null)
+  const [hasSearched, setHasSearched] = useState(false)
   const [pendingFind, setPendingFind] = useState<string | null>(null)
   const searchSeqRef = useRef(0)
   const [pageLoading, setPageLoading] = useState(true)
@@ -424,9 +483,15 @@ export function ReaderView({
       const res = await api.setChmSessionEncoding(tab.sessionId, next)
       if (res.ok) {
         setEncoding(next)
+        const labelKey =
+          ENCODING_OPTIONS.find((option) => option.value === next)?.labelKey ??
+          'reader.encoding.auto'
+        toast.showToast({
+          message: t('toast.encodingChanged', { encoding: t(labelKey) }),
+        })
       }
     },
-    [tab.sessionId],
+    [tab.sessionId, t, toast],
   )
 
   // 反色阅读：按 CHM 文件记忆；默认关闭，只在用户点击后生效
@@ -608,8 +673,28 @@ export function ReaderView({
   useEffect(() => {
     if (!findOpen) {
       clearFindInChmIframe(iframeRef.current)
+      setFindResult(null)
     }
   }, [findOpen])
+
+  useEffect(() => {
+    setFindResult(null)
+  }, [findQuery])
+
+  // 注入脚本回传命中总数/当前序号，用于查找栏的 n / m 反馈。
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as
+        | { channel?: string; found?: boolean; index?: number; total?: number }
+        | null
+      if (!data || data.channel !== 'chm-assistant-find-result') return
+      const frame = iframeRef.current
+      if (!frame || event.source !== frame.contentWindow) return
+      setFindResult({ index: data.index ?? 0, total: data.total ?? 0 })
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [])
 
   useEffect(() => {
     const iframe = iframeRef.current
@@ -623,6 +708,7 @@ export function ReaderView({
       return
     }
     const seq = ++searchSeqRef.current
+    setHasSearched(true)
     setSearchBusy(true)
     setSearchHits([])
     setSearchProgress(null)
@@ -643,6 +729,7 @@ export function ReaderView({
     setSearchBusy(false)
     setSearchHits([])
     setSearchProgress(null)
+    setHasSearched(false)
   }, [tab.sessionId])
 
   const openSearchHit = useCallback(
@@ -687,7 +774,8 @@ export function ReaderView({
       })
       return
     }
-  }, [currentPath, dialog, tab.sessionId])
+    toast.showToast({ message: t('reader.copyDone'), variant: 'success' })
+  }, [currentPath, dialog, tab.sessionId, t, toast])
 
   const sideLabel = (key: ReaderSidePanel) => {
     const map: Record<ReaderSidePanel, MessageKey> = {
@@ -872,6 +960,7 @@ export function ReaderView({
           findInputRef={findInputRef}
           runFind={runFind}
           onClose={() => setFindOpen(false)}
+          findResult={findResult}
         />
       ) : null}
 
@@ -911,7 +1000,7 @@ export function ReaderView({
                   onPick={onTocPick}
                 />
               )
-            ) : side === 'search' ? (
+            ) : (
               <SearchPanel
                 t={t}
                 searchQuery={searchQuery}
@@ -919,11 +1008,10 @@ export function ReaderView({
                 searchBusy={searchBusy}
                 searchHits={searchHits}
                 searchProgress={searchProgress}
+                hasSearched={hasSearched}
                 runFullSearch={runFullSearch}
                 openSearchHit={openSearchHit}
               />
-            ) : (
-              <p className="text-muted-foreground">{t('reader.placeholder.bookmarks')}</p>
             )}
           </div>
         </aside>
@@ -974,11 +1062,17 @@ function SidePanelTabs({
   onSideChange: (k: ReaderSidePanel) => void
 }) {
   return (
-    <div className="flex gap-0.5 border-b border-border/60 bg-card/30 px-2 py-1.5">
+    <div
+      role="tablist"
+      aria-orientation="horizontal"
+      className="flex gap-0.5 border-b border-border/60 bg-card/30 px-2 py-1.5"
+    >
       {SIDE_PANELS.map((key) => (
         <button
           key={key}
           type="button"
+          role="tab"
+          aria-selected={side === key}
           className={cn(
             'flex-1 rounded-md px-1 py-1.5 text-xs font-medium transition-colors',
             side === key

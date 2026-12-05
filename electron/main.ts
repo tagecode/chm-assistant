@@ -140,6 +140,9 @@ function createSettingsStore(): Store<PersistedState> {
 const settingsStore = createSettingsStore()
 
 let mainWindow: BrowserWindow | null = null
+/** 关窗/退出守卫：渲染进程确认后才放行，避免未保存的编辑随窗口关闭丢失。 */
+let allowClose = false
+let allowQuit = false
 const chmSearchAbortBySession = new Map<string, AbortController>()
 /** 会话内临时覆盖的正文编码（选择「自动」时清除，回退到按文件记忆/全局默认） */
 const sessionEncodingOverride = new Map<string, string>()
@@ -233,8 +236,17 @@ function createMainWindow() {
   })
 
   mainWindow = window
+  allowClose = false
 
   window.once('ready-to-show', () => window.show())
+
+  window.on('close', (event) => {
+    if (allowClose) return
+    event.preventDefault()
+    if (!window.webContents.isDestroyed()) {
+      window.webContents.send('app:close-request')
+    }
+  })
 
   const sendWindowState = () => {
     if (window.isDestroyed()) return
@@ -315,6 +327,17 @@ function registerIpcHandlers() {
 
   registerHandler('window:close', () => {
     mainWindow?.close()
+  })
+
+  registerHandler('app:confirm-close', () => {
+    allowClose = true
+    mainWindow?.close()
+  })
+
+  registerHandler('app:confirm-quit', () => {
+    allowQuit = true
+    allowClose = true
+    app.quit()
   })
 
   registerHandler('app:get-metadata', () => ({
@@ -995,8 +1018,19 @@ app.whenReady().then(() => {
   })
 })
 
-app.on('before-quit', () => {
-  closeAllChmSessions()
+app.on('before-quit', (event) => {
+  if (allowQuit) {
+    closeAllChmSessions()
+    return
+  }
+  const window = mainWindow
+  if (!window || window.isDestroyed() || window.webContents.isDestroyed()) {
+    allowQuit = true
+    closeAllChmSessions()
+    return
+  }
+  event.preventDefault()
+  window.webContents.send('app:quit-request')
 })
 
 app.on('window-all-closed', () => {

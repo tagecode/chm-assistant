@@ -39,6 +39,21 @@
 - **一键编译** — 生成 `.hhp` / `.hhc` / `.hhk`，调用平台编译器产出 `.chm`，编译完成后在内置阅读器中打开
 - **跨平台** — macOS、Windows、Linux 统一体验；安装包内置 `chmcmd`，一般无需额外配置编译器
 
+### 键盘快捷键
+
+| 快捷键 | 作用 |
+| --- | --- |
+| `Cmd/Ctrl + K` | 命令面板：打开 CHM / 项目、新建、保存、编译、查找、切换标签 |
+| `Cmd/Ctrl + S` | 保存当前创作页面 |
+| `Cmd/Ctrl + W` | 关闭当前标签（有未保存修改时先确认） |
+| `Cmd/Ctrl + Shift + W` | 关闭窗口（有未保存修改时先确认） |
+| `Cmd/Ctrl + 1…9` | 切换到第 N 个标签（`9` 为最后一个） |
+| `Ctrl + Tab` / `Ctrl + Shift + Tab` | 循环切换标签 |
+| `Cmd/Ctrl + F` | 阅读器页内查找（显示命中数） |
+| `Cmd/Ctrl + ,` | 打开设置 |
+
+关闭窗口或退出应用时，如果存在未保存的创作页面会先弹出确认，避免误丢草稿。
+
 技术栈：[Electron](https://www.electronjs.org/) · [React](https://react.dev/) · [TypeScript](https://www.typescriptlang.org/) · [Vite](https://vite.dev/) · [Tailwind CSS](https://tailwindcss.com/) · [shadcn/ui](https://ui.shadcn.com/)
 
 CHM 解析基于 [CHMLib](https://github.com/jedwing/CHMLib)（LGPL-2.1），通过 Node 原生模块（N-API）封装。

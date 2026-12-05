@@ -13,6 +13,12 @@ import type { MessageKey } from '@/i18n/zh-Hans'
 import type { ReaderUiState, WorkspaceTab } from '@/types/workspace'
 import { useAppDialog } from '@/components/app-dialog'
 import { AppDialogProvider } from '@/components/app-dialog-provider'
+import {
+  CommandPalette,
+  type CommandPaletteItem,
+} from '@/components/command-palette'
+import { ToastProvider } from '@/components/toast'
+import { useToast } from '@/components/toast-context'
 import { I18nProvider, useI18n } from '@/i18n/i18n-context'
 import { applyTheme } from '@/lib/theme'
 import { APP_VERSION } from '@/lib/app-version'
@@ -98,6 +104,7 @@ async function restoreTab(
 function AppInner() {
   const { t, setLocaleMode, localeMode } = useI18n()
   const dialog = useAppDialog()
+  const toast = useToast()
   const [screen, setScreen] = useState<'home' | 'workspace'>('home')
   const [tabs, setTabs] = useState<WorkspaceTab[]>([])
   const [activeTabId, setActiveTabId] = useState<string | null>(null)
@@ -112,6 +119,12 @@ function AppInner() {
   const [homePendingAction, setHomePendingAction] = useState<'new-project' | null>(null)
   const [bootstrapped, setBootstrapped] = useState(false)
   const [closeTabPrompt, setCloseTabPrompt] = useState<{ tabId: string } | null>(null)
+  const [dirtyTabIds, setDirtyTabIds] = useState<ReadonlySet<string>>(new Set())
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [exitPrompt, setExitPrompt] = useState<{
+    mode: 'close' | 'quit'
+    tabIds: string[]
+  } | null>(null)
   const [chmOpening, setChmOpening] = useState<{
     filePath: string
     waitingTabId?: string
@@ -119,6 +132,8 @@ function AppInner() {
   } | null>(null)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const composerHandles = useRef<Map<string, ComposerTabHandle>>(new Map())
+  const closeTabRef = useRef<(tabId: string) => void | Promise<void>>(() => {})
+  const requestExitRef = useRef<(mode: 'close' | 'quit') => void>(() => {})
   const tabsRef = useRef<WorkspaceTab[]>([])
   const chmOpeningWaitRef = useRef<string | null>(null)
   const chmOpeningResolveRef = useRef<(() => void) | null>(null)
@@ -353,10 +368,28 @@ function AppInner() {
           case 'about':
             setOverlay('about')
             break
+          case 'save': {
+            const tab = tabsRef.current.find((x) => x.id === activeTabId)
+            if (tab?.kind === 'project') {
+              await composerHandles.current.get(tab.id)?.save()
+            }
+            break
+          }
+          case 'close-tab':
+            if (activeTabId) {
+              await closeTabRef.current(activeTabId)
+            }
+            break
+          case 'command-palette':
+            setPaletteOpen(true)
+            break
+          case 'close-window':
+            requestExitRef.current('close')
+            break
         }
       })()
     })
-  }, [openChmFromPath, openProjectTab, refreshRecent])
+  }, [activeTabId, openChmFromPath, openProjectTab, refreshRecent])
 
   const handleReaderInitialPageReady = useCallback((tabId: string) => {
     if (chmOpeningWaitRef.current !== tabId) return
@@ -375,12 +408,28 @@ function AppInner() {
     (tabId: string, handle: ComposerTabHandle | null) => {
       if (handle) {
         composerHandles.current.set(tabId, handle)
-      } else {
-        composerHandles.current.delete(tabId)
+        return
       }
+      composerHandles.current.delete(tabId)
+      setDirtyTabIds((prev) => {
+        if (!prev.has(tabId)) return prev
+        const next = new Set(prev)
+        next.delete(tabId)
+        return next
+      })
     },
     [],
   )
+
+  const handleComposerDirtyChange = useCallback((tabId: string, dirty: boolean) => {
+    setDirtyTabIds((prev) => {
+      if (prev.has(tabId) === dirty) return prev
+      const next = new Set(prev)
+      if (dirty) next.add(tabId)
+      else next.delete(tabId)
+      return next
+    })
+  }, [])
 
   const performCloseTab = useCallback((id: string) => {
     setTabs((prev) => {
@@ -389,6 +438,12 @@ function AppInner() {
         void window.electronAPI?.closeChmSession(v.sessionId)
       }
       composerHandles.current.delete(id)
+      setDirtyTabIds((prev) => {
+        if (!prev.has(id)) return prev
+        const next = new Set(prev)
+        next.delete(id)
+        return next
+      })
       const next = prev.filter((x) => x.id !== id)
       setActiveTabId((cur) => {
         if (cur !== id) return cur
@@ -481,6 +536,119 @@ function AppInner() {
   )
 
   const closeTab = requestCloseTab
+  closeTabRef.current = closeTab
+
+  const confirmExit = useCallback(async (mode: 'close' | 'quit') => {
+    const api = window.electronAPI
+    if (!api) return
+    if (mode === 'quit') {
+      await api.confirmQuit()
+    } else {
+      await api.confirmCloseWindow()
+    }
+  }, [])
+
+  const requestExit = useCallback(
+    (mode: 'close' | 'quit') => {
+      const dirtyIds = tabsRef.current
+        .filter((tab) => composerHandles.current.get(tab.id)?.isDirty())
+        .map((tab) => tab.id)
+      if (dirtyIds.length === 0) {
+        void confirmExit(mode)
+        return
+      }
+      setExitPrompt({ mode, tabIds: dirtyIds })
+    },
+    [confirmExit],
+  )
+
+  const completeExitPrompt = useCallback(
+    async (action: 'cancel' | 'discard' | 'save') => {
+      if (!exitPrompt) return
+      if (action === 'cancel') {
+        setExitPrompt(null)
+        return
+      }
+      if (action === 'save') {
+        for (const tabId of exitPrompt.tabIds) {
+          const handle = composerHandles.current.get(tabId)
+          if (!handle) continue
+          const ok = await handle.save()
+          if (!ok) {
+            toast.showToast({ message: t('exit.saveFailed'), variant: 'error' })
+            return
+          }
+        }
+      }
+      const mode = exitPrompt.mode
+      setExitPrompt(null)
+      await confirmExit(mode)
+    },
+    [confirmExit, exitPrompt, t, toast],
+  )
+
+  requestExitRef.current = requestExit
+
+  useEffect(() => {
+    const api = window.electronAPI
+    if (!api) return
+    const offClose = api.onCloseRequest(() => requestExit('close'))
+    const offQuit = api.onQuitRequest(() => requestExit('quit'))
+    return () => {
+      offClose()
+      offQuit()
+    }
+  }, [requestExit])
+
+  // 键盘：Cmd/Ctrl+1..9 切标签、Ctrl+Tab 循环、Esc 关闭设置/关于。
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const meta = event.metaKey || event.ctrlKey
+      if (event.key === 'Escape') {
+        setOverlay((current) => (current ? null : current))
+        return
+      }
+      if (!meta || event.altKey) return
+      if (/^[1-9]$/.test(event.key)) {
+        const list = tabsRef.current
+        if (list.length === 0) return
+        const index = event.key === '9' ? list.length - 1 : Number(event.key) - 1
+        const target = list[index]
+        if (!target) return
+        event.preventDefault()
+        setActiveTabId(target.id)
+        setScreen('workspace')
+        return
+      }
+      if (event.key === 'Tab') {
+        const list = tabsRef.current
+        if (list.length < 2) return
+        event.preventDefault()
+        const currentIndex = list.findIndex((tab) => tab.id === activeTabId)
+        const delta = event.shiftKey ? -1 : 1
+        const nextIndex = (currentIndex + delta + list.length) % list.length
+        setActiveTabId(list[nextIndex].id)
+        setScreen('workspace')
+        return
+      }
+      // 命令面板是幂等「打开」操作，键盘与菜单加速键同时触发也无害。
+      if (event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setPaletteOpen(true)
+        return
+      }
+      // 浏览器/无菜单环境下的兜底；Electron 由应用菜单加速键处理，避免重复关闭。
+      if (window.electronAPI) return
+      if (event.key.toLowerCase() === 'w') {
+        event.preventDefault()
+        if (activeTabId) void closeTab(activeTabId)
+        else deviceFallbackClose()
+      }
+    }
+    const deviceFallbackClose = () => requestExit('close')
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [activeTabId, closeTab, requestExit])
 
   const handleReaderStateChange = useCallback(
     (
@@ -497,9 +665,28 @@ function AppInner() {
   )
 
   const handleClearRecent = useCallback(async () => {
-    await window.electronAPI?.clearRecent()
+    const api = window.electronAPI
+    if (!api) return
+    const snapshot = recents
+    await api.clearRecent()
     await refreshRecent()
-  }, [refreshRecent])
+    toast.showToast({
+      message: t('toast.recentsCleared'),
+      variant: 'success',
+      action: {
+        label: t('toast.undo'),
+        onClick: () => {
+          void (async () => {
+            for (const entry of snapshot) {
+              await api.addRecent(entry)
+            }
+            await refreshRecent()
+            toast.showToast({ message: t('toast.recentsRestored') })
+          })()
+        },
+      },
+    })
+  }, [recents, refreshRecent, t, toast])
 
   const handleThemeChange = useCallback(async (next: ThemeMode) => {
     setTheme(next)
@@ -522,6 +709,157 @@ function AppInner() {
     )
   }
 
+  const modifier = metadata.platform === 'darwin' ? '⌘' : 'Ctrl+'
+  const activeProjectHandle =
+    activeTab?.kind === 'project' ? composerHandles.current.get(activeTab.id) : undefined
+
+  const paletteItems: CommandPaletteItem[] = [
+    {
+      id: 'open-chm',
+      group: 'actions',
+      label: t('palette.openChm'),
+      shortcut: `${modifier}O`,
+      run: () => {
+        void (async () => {
+          const picked = await window.electronAPI?.openChmDialog()
+          if (picked) await openChmFromPath(picked)
+        })()
+      },
+    },
+    {
+      id: 'new-project',
+      group: 'actions',
+      label: t('palette.newProject'),
+      shortcut: `${modifier}N`,
+      run: () => {
+        setOverlay(null)
+        setScreen('home')
+        setHomePendingAction('new-project')
+      },
+    },
+    {
+      id: 'open-project',
+      group: 'actions',
+      label: t('palette.openProject'),
+      shortcut: `${modifier}⇧O`,
+      run: () => {
+        void (async () => {
+          const api = window.electronAPI
+          if (!api) return
+          const dir = await api.openProjectDialog()
+          if (!dir) return
+          await api.addRecent({ type: 'project', path: dir })
+          await refreshRecent()
+          openProjectTab({
+            id: crypto.randomUUID(),
+            kind: 'project',
+            title: dir.split(/[/\\]/).pop() ?? 'Project',
+            path: dir,
+          })
+        })()
+      },
+    },
+    {
+      id: 'go-home',
+      group: 'actions',
+      label: t('palette.goHome'),
+      shortcut: `${modifier}⇧H`,
+      run: () => {
+        setOverlay(null)
+        setScreen('home')
+      },
+    },
+    {
+      id: 'settings',
+      group: 'actions',
+      label: t('palette.settings'),
+      shortcut: `${modifier},`,
+      run: () => setOverlay('settings'),
+    },
+    {
+      id: 'about',
+      group: 'actions',
+      label: t('palette.about'),
+      run: () => setOverlay('about'),
+    },
+    {
+      id: 'save',
+      group: 'actions',
+      label: t('palette.save'),
+      shortcut: `${modifier}S`,
+      run: () => {
+        void activeProjectHandle?.save()
+      },
+    },
+    {
+      id: 'compile',
+      group: 'actions',
+      label: t('palette.compile'),
+      shortcut: `${modifier}↵`,
+      run: () => {
+        void activeProjectHandle?.compile()
+      },
+    },
+    {
+      id: 'close-tab',
+      group: 'actions',
+      label: t('palette.closeTab'),
+      shortcut: `${modifier}W`,
+      run: () => {
+        if (activeTabId) void closeTab(activeTabId)
+      },
+    },
+    {
+      id: 'close-window',
+      group: 'actions',
+      label: t('palette.closeWindow'),
+      shortcut: `${modifier}⇧W`,
+      run: () => requestExit('close'),
+    },
+    ...tabs.map((tab) => ({
+      id: `tab-${tab.id}`,
+      group: 'tabs' as const,
+      label: formatWorkspaceTabLabel(tab),
+      hint: tab.path,
+      icon:
+        tab.kind === 'reader' ? (
+          <BookOpen className="size-3.5" aria-hidden />
+        ) : (
+          <FolderKanban className="size-3.5" aria-hidden />
+        ),
+      run: () => {
+        setActiveTabId(tab.id)
+        setScreen('workspace')
+      },
+    })),
+    ...recents.map((item) => ({
+      id: `recent-${item.type}-${item.path}`,
+      group: 'recent' as const,
+      label: item.path.split(/[/\\]/).pop() ?? item.path,
+      hint: item.path,
+      icon:
+        item.type === 'chm' ? (
+          <BookOpen className="size-3.5" aria-hidden />
+        ) : (
+          <FolderKanban className="size-3.5" aria-hidden />
+        ),
+      run: () => {
+        void (async () => {
+          if (item.type === 'chm') {
+            await openChmFromPath(item.path)
+            return
+          }
+          openProjectTab({
+            id: crypto.randomUUID(),
+            kind: 'project',
+            title: item.path.split(/[/\\]/).pop() ?? 'Project',
+            path: item.path,
+          })
+        })()
+      },
+    })),
+  ]
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
       <AppTitleBar platform={metadata.platform} />
@@ -540,50 +878,59 @@ function AppInner() {
           {t('nav.home')}
         </Button>
         {tabs.length > 0 ? (
-          <div className="ml-1 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-1">
+          <div
+            role="tablist"
+            className="ml-1 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-1"
+          >
             {tabs.map((tab) => {
               const TabIcon = tab.kind === 'reader' ? BookOpen : FolderKanban
               const label = formatWorkspaceTabLabel(tab)
               const active = screen === 'workspace' && tab.id === activeTabId
               return (
-              <button
-                key={tab.id}
-                type="button"
-                title={tab.path}
-                aria-current={active ? 'page' : undefined}
-                className={cn(
-                  'flex h-8 max-w-[14rem] shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors',
-                  active
-                    ? 'border-border bg-card text-foreground shadow-sm'
-                    : 'border-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground',
-                )}
-                onClick={() => {
-                  setActiveTabId(tab.id)
-                  setScreen('workspace')
-                }}
-              >
-                <TabIcon className="size-3.5 shrink-0 opacity-70" aria-hidden />
-                <span className="truncate">{label}</span>
-                <span
-                  role="button"
-                  tabIndex={0}
-                  aria-label={t('workspace.tabs.close')}
-                  className="ml-0.5 flex size-4 shrink-0 items-center justify-center rounded text-sm leading-none text-muted-foreground/80 hover:bg-destructive/15 hover:text-destructive"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    void closeTab(tab.id)
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
+                <div
+                  key={tab.id}
+                  className={cn(
+                    'group flex h-8 max-w-[14rem] shrink-0 items-center rounded-md border transition-colors',
+                    active
+                      ? 'border-border bg-card text-foreground shadow-sm'
+                      : 'border-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+                  )}
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    title={tab.path}
+                    className="flex min-w-0 flex-1 items-center gap-1.5 rounded-l-md py-1 pl-2.5 pr-1 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                    onClick={() => {
+                      setActiveTabId(tab.id)
+                      setScreen('workspace')
+                    }}
+                  >
+                    <TabIcon className="size-3.5 shrink-0 opacity-70" aria-hidden />
+                    <span className="truncate">{label}</span>
+                    {dirtyTabIds.has(tab.id) ? (
+                      <>
+                        <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-amber-500" />
+                        <span className="sr-only">{t('workspace.tabs.unsaved')}</span>
+                      </>
+                    ) : null}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={t('workspace.tabs.close')}
+                    title={t('workspace.tabs.close')}
+                    className="mr-1 flex size-4 shrink-0 items-center justify-center rounded text-sm leading-none text-muted-foreground/80 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-destructive/15 hover:text-destructive focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    onClick={(e) => {
                       e.stopPropagation()
                       void closeTab(tab.id)
-                    }
-                  }}
-                >
-                  ×
-                </span>
-              </button>
-            )})}
+                    }}
+                  >
+                    ×
+                  </button>
+                </div>
+              )
+            })}
           </div>
         ) : null}
         <div className="ml-auto flex items-center gap-1">
@@ -653,6 +1000,7 @@ function AppInner() {
             onOpenChm={(p) => void openChmFromPath(p)}
             onTabTitleChange={handleProjectTabTitle}
             onRegisterTabHandle={registerComposerHandle}
+            onDirtyStateChange={handleComposerDirtyChange}
           />
         ) : (
           <HomeView
@@ -679,6 +1027,31 @@ function AppInner() {
         onSave={() => void completeUnsavedClosePrompt('save')}
       />
 
+      <UnsavedChangesDialog
+        open={exitPrompt != null}
+        onOpenChange={(open) => {
+          if (!open) setExitPrompt(null)
+        }}
+        titleKey="exit.title"
+        descriptionKey="exit.descriptionOne"
+        description={
+          exitPrompt
+            ? exitPrompt.tabIds.length === 1
+              ? t('exit.descriptionOne', {
+                  name:
+                    tabs.find((tab) => tab.id === exitPrompt.tabIds[0])?.title ?? '',
+                })
+              : t('exit.descriptionMany', { count: exitPrompt.tabIds.length })
+            : undefined
+        }
+        saveLabelKey="exit.saveAll"
+        onCancel={() => void completeExitPrompt('cancel')}
+        onDiscard={() => void completeExitPrompt('discard')}
+        onSave={() => void completeExitPrompt('save')}
+      />
+
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} items={paletteItems} />
+
       {chmOpening ? (
         <ChmOpeningOverlay
           fileName={chmOpening.filePath}
@@ -698,7 +1071,9 @@ export function AppRoot({ initialLocale }: AppRootProps) {
   return (
     <I18nProvider initialLocaleMode={initialLocale}>
       <AppDialogProvider>
-        <AppInner />
+        <ToastProvider>
+          <AppInner />
+        </ToastProvider>
       </AppDialogProvider>
     </I18nProvider>
   )

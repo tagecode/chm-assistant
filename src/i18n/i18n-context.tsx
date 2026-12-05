@@ -38,10 +38,19 @@ function effectiveBundleKey(mode: LocaleMode): keyof typeof bundles {
   return mode
 }
 
+type MessageVars = Record<string, string | number>
+
 interface I18nContextValue {
   localeMode: LocaleMode
   setLocaleMode: (mode: LocaleMode) => void
-  t: (key: MessageKey) => string
+  t: (key: MessageKey, vars?: MessageVars) => string
+}
+
+export function interpolate(template: string, vars?: MessageVars): string {
+  if (!vars) return template
+  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
+    name in vars ? String(vars[name]) : match,
+  )
 }
 
 const I18nContext = createContext<I18nContextValue | null>(null)
@@ -71,10 +80,10 @@ export function I18nProvider({
   }, [localeMode])
 
   const t = useCallback(
-    (key: MessageKey) => {
+    (key: MessageKey, vars?: MessageVars) => {
       const bundleKey = effectiveBundleKey(localeMode)
       const table = bundles[bundleKey] as Record<string, string>
-      return table[key] ?? key
+      return interpolate(table[key] ?? key, vars)
     },
     [localeMode],
   )

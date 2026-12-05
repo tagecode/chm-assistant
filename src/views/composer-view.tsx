@@ -29,6 +29,7 @@ import {
 import { UnsavedChangesDialog } from '@/components/unsaved-changes-dialog'
 import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
+import { useToast } from '@/components/toast-context'
 import { useI18n } from '@/i18n/i18n-context'
 import {
   promptCompilerMissing,
@@ -101,7 +102,8 @@ function logSourceToMd(sourcePath?: string): string | undefined {
 
 export interface ComposerTabHandle {
   isDirty: () => boolean
-  save: () => Promise<boolean>
+  save: (silent?: boolean) => Promise<boolean>
+  compile: () => Promise<void>
 }
 
 interface ComposerViewProps {
@@ -109,6 +111,7 @@ interface ComposerViewProps {
   onOpenChm: (filePath: string) => void
   onTabTitleChange?: (tabId: string, title: string) => void
   onRegisterTabHandle?: (tabId: string, handle: ComposerTabHandle | null) => void
+  onDirtyStateChange?: (tabId: string, dirty: boolean) => void
 }
 
 export function ComposerView({
@@ -116,10 +119,13 @@ export function ComposerView({
   onOpenChm,
   onTabTitleChange,
   onRegisterTabHandle,
+  onDirtyStateChange,
 }: ComposerViewProps) {
   const { t } = useI18n()
   const dialog = useAppDialog()
+  const toast = useToast()
   const editorRef = useRef<ComposerEditorHandle>(null)
+  const savingRef = useRef(false)
   const pendingRevealLine = useRef<number | null>(null)
 
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -242,35 +248,36 @@ export function ComposerView({
     })
   }, [])
 
-  const saveCurrent = useCallback(async (): Promise<boolean> => {
-    const api = window.electronAPI
-    if (!api || !activeMdPath) return false
-    const content = editorRef.current?.getValue() || editorValue
-    setSaving(true)
-    const res = await api.writeProjectMarkdown(rootPath, activeMdPath, content)
-    setSaving(false)
-    if (!res.ok) {
-      await dialog.showError(res.message ?? t('composer.error.saveFailed'))
-      return false
-    }
-    setEditorValue(content)
-    setDirty(false)
-    return true
-  }, [activeMdPath, dialog, editorValue, rootPath, t])
+  const saveCurrent = useCallback(
+    async (silent = false): Promise<boolean> => {
+      const api = window.electronAPI
+      if (!api || !activeMdPath) return false
+      if (savingRef.current) return false
+      const content = editorRef.current?.getValue() || editorValue
+      savingRef.current = true
+      setSaving(true)
+      const res = await api.writeProjectMarkdown(rootPath, activeMdPath, content)
+      savingRef.current = false
+      setSaving(false)
+      if (!res.ok) {
+        await dialog.showError(res.message ?? t('composer.error.saveFailed'))
+        return false
+      }
+      setEditorValue(content)
+      setDirty(false)
+      if (!silent) {
+        toast.showToast({ message: t('toast.saved'), variant: 'success' })
+      }
+      return true
+    },
+    [activeMdPath, dialog, editorValue, rootPath, t, toast],
+  )
 
   const handleEditorSave = useCallback(() => {
     if (activeMdPath && !saving) {
       void saveCurrent()
     }
   }, [activeMdPath, saveCurrent, saving])
-
-  useEffect(() => {
-    onRegisterTabHandle?.(tab.id, {
-      isDirty: () => dirty,
-      save: saveCurrent,
-    })
-    return () => onRegisterTabHandle?.(tab.id, null)
-  }, [tab.id, dirty, saveCurrent, onRegisterTabHandle])
 
   const selectMd = useCallback(
     (mdPath: string) => {
@@ -293,7 +300,7 @@ export function ComposerView({
         return
       }
       if (action === 'save') {
-        const did = await saveCurrent()
+        const did = await saveCurrent(true)
         if (!did) return
       }
       setLeavePrompt(null)
@@ -323,11 +330,15 @@ export function ComposerView({
       await dialog.showError(res.message)
       return
     }
+    toast.showToast({
+      message: t('toast.imported', { count: res.markdownSnippets.length }),
+      variant: 'success',
+    })
     const snippet = res.markdownSnippets.join('\n')
     setLastImportSnippets(snippet)
     editorRef.current?.insertAtCursor(`\n${snippet}\n`)
     setDirty(true)
-  }, [config, dialog, rootPath])
+  }, [config, dialog, rootPath, t, toast])
 
   const handleRefreshToc = useCallback(async () => {
     const api = window.electronAPI
@@ -335,14 +346,15 @@ export function ComposerView({
     const res = await api.refreshProjectToc(rootPath, config)
     if (res.ok) {
       setConfig(res.config)
+      toast.showToast({ message: t('toast.tocSynced'), variant: 'success' })
     }
-  }, [config, rootPath])
+  }, [config, rootPath, t, toast])
 
   const handleCompile = useCallback(async () => {
     const api = window.electronAPI
     if (!api || !config) return
     if (dirty) {
-      const saved = await saveCurrent()
+      const saved = await saveCurrent(true)
       if (!saved) return
     }
     if (!firstMdInToc(config.toc)) {
@@ -384,7 +396,39 @@ export function ComposerView({
     if (config.compile?.openAfterCompile !== false) {
       onOpenChm(result.chmPath)
     }
-  }, [config, dialog, dirty, onOpenChm, rootPath, saveCurrent, t])
+    toast.showToast({ message: t('toast.compileSuccess'), variant: 'success' })
+  }, [config, dialog, dirty, onOpenChm, rootPath, saveCurrent, t, toast])
+
+  // 句柄用 ref 转发最新实现，注册只依赖 tab.id：父组件每次渲染传入的
+  // onOpenChm 等回调会改变 handleCompile 身份，若放进依赖会引发父子状态循环。
+  const dirtyRef = useRef(dirty)
+  const saveRef = useRef(saveCurrent)
+  const compileRef = useRef(handleCompile)
+
+  useEffect(() => {
+    dirtyRef.current = dirty
+  }, [dirty])
+
+  useEffect(() => {
+    saveRef.current = saveCurrent
+  }, [saveCurrent])
+
+  useEffect(() => {
+    compileRef.current = handleCompile
+  }, [handleCompile])
+
+  useEffect(() => {
+    onRegisterTabHandle?.(tab.id, {
+      isDirty: () => dirtyRef.current,
+      save: (silent?: boolean) => saveRef.current(silent),
+      compile: () => compileRef.current(),
+    })
+    return () => onRegisterTabHandle?.(tab.id, null)
+  }, [tab.id, onRegisterTabHandle])
+
+  useEffect(() => {
+    onDirtyStateChange?.(tab.id, dirty)
+  }, [tab.id, dirty, onDirtyStateChange])
 
   const handleWindowsViewerCompatChange = useCallback(
     async (checked: boolean) => {
@@ -792,7 +836,13 @@ export function ComposerView({
           <aside className="flex w-80 shrink-0 flex-col border-l border-border/60">
             <div className="flex items-center justify-between border-b border-border/40 px-3 py-2">
               <span className="text-xs font-medium">{t('composer.compileLog')}</span>
-              <Button variant="ghost" size="sm" onClick={() => setShowCompile(false)}>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={t('composer.compileLogClose')}
+                title={t('composer.compileLogClose')}
+                onClick={() => setShowCompile(false)}
+              >
                 ×
               </Button>
             </div>
