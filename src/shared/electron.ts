@@ -140,6 +140,17 @@ export type SetChmSessionEncodingResult =
   | { ok: true; encoding: string }
   | { ok: false; message: string }
 
+export type SetChmSessionInvertResult =
+  | { ok: true; enabled: boolean }
+  | { ok: false; message: string }
+
+/** 无边框窗口的当前状态（用于自绘标题栏切换 最大化/还原 图标） */
+export interface WindowState {
+  maximized: boolean
+  fullscreen: boolean
+  platform: string
+}
+
 export interface PersistedReaderTab {
   kind: 'reader'
   id: string
@@ -178,6 +189,12 @@ export type AppMenuAction =
 
 export interface ElectronApi {
   getAppMetadata: () => Promise<AppMetadata>
+  /** 无边框窗口控制：读取状态 / 最小化 / 最大化切换 / 关闭 */
+  getWindowState: () => Promise<WindowState>
+  minimizeWindow: () => Promise<void>
+  toggleMaximizeWindow: () => Promise<WindowState>
+  closeWindow: () => Promise<void>
+  onWindowStateChange: (handler: (state: WindowState) => void) => () => void
   getPathsForFileList: (files: File[]) => Promise<string[]>
   getSettings: () => Promise<AppSettings>
   setTheme: (theme: ThemeMode) => Promise<ThemeMode>
@@ -208,6 +225,13 @@ export interface ElectronApi {
     sessionId: string,
     encoding: string,
   ) => Promise<SetChmSessionEncodingResult>
+  /** 当前会话是否启用「反色阅读」（会话覆盖 → 按文件记忆 → 默认关闭） */
+  getChmSessionInvert: (sessionId: string) => Promise<boolean>
+  /** 设置会话「反色阅读」并记住该文件的选择 */
+  setChmSessionInvert: (
+    sessionId: string,
+    enabled: boolean,
+  ) => Promise<SetChmSessionInvertResult>
   /** 打开 CHM 的阶段进度（主进程广播） */
   onChmOpenProgress: (handler: (phase: ChmOpenPhase, filePath: string) => void) => () => void
   /** 全文搜索进度（主进程广播） */

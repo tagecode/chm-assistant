@@ -18,6 +18,18 @@
 
 **v0.1.0** 为首个公开发布版本，覆盖 MVP 核心能力：CHM 阅读、Markdown 创作、跨平台编译与内置预览。更多规划功能见 [docs/feature.md](docs/feature.md)。
 
+### 界面一览
+
+应用采用无边框自绘窗口（macOS 为 `hiddenInset` 原生红绿灯，Windows/Linux 为自绘最小化/最大化/关闭），外壳、浮层、下拉与复选框全部自绘，浅色 / 深色 / 护眼主题一致：
+
+| 首页（浅色） | 阅读器（深色 + 反色阅读） |
+| --- | --- |
+| ![首页浅色](docs/screenshots/ui-home-light.png) | ![反色阅读](docs/screenshots/ui-reader-invert.png) |
+
+| 编码切换（自绘下拉） | 创作页（按需加载 Monaco） |
+| --- | --- |
+| ![编码下拉](docs/screenshots/ui-encoding-select-light.png) | ![创作页](docs/screenshots/ui-composer-light-editor.png) |
+
 ---
 
 ## 功能

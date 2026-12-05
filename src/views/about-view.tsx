@@ -48,12 +48,12 @@ export function AboutView({ metadata, onBack }: AboutViewProps) {
   const dialog = useAppDialog()
 
   return (
-    <div className="mx-auto max-w-xl px-6 py-10">
+    <div className="mx-auto max-w-2xl px-6 py-10">
       <Button variant="ghost" className="mb-6 -ml-2" onClick={onBack}>
         ← {t('common.back')}
       </Button>
 
-      <header className="space-y-3">
+      <header className="space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
         <h1 className="text-2xl font-semibold tracking-tight">{t('about.title')}</h1>
         <p className="text-muted-foreground">{t('about.subtitle')}</p>
         <p className="inline-flex items-center rounded-full border border-border/60 bg-muted/40 px-3 py-1 text-xs font-medium text-muted-foreground">

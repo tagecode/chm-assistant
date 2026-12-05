@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BookOpen, FolderKanban } from 'lucide-react'
+import { BookOpen, FolderKanban, House, Info, Settings2 } from 'lucide-react'
 import type {
   AppMetadata,
   ChmOpenErrorCode,
@@ -23,6 +23,7 @@ import {
   formatWorkspaceTabLabel,
 } from '@/lib/workspace-tabs'
 import { Button } from '@/components/ui/button'
+import { AppTitleBar } from '@/components/app-title-bar'
 import { ChmOpeningOverlay } from '@/components/chm-loading-panel'
 import {
   UnsavedChangesDialog,
@@ -515,40 +516,46 @@ function AppInner() {
 
   if (!bootstrapped) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-muted-foreground">
+      <div className="flex h-screen items-center justify-center bg-background text-sm text-muted-foreground">
         {t('app.loading')}
       </div>
     )
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 px-4">
+    <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
+      <AppTitleBar platform={metadata.platform} />
+
+      <header className="app-no-drag flex h-12 shrink-0 items-center gap-2 border-b border-border/60 bg-background/85 px-3 backdrop-blur">
         <Button
           variant={screen === 'home' ? 'secondary' : 'ghost'}
           size="sm"
+          className="gap-1.5"
           onClick={() => {
             setOverlay(null)
             setScreen('home')
           }}
         >
+          <House className="size-3.5" aria-hidden />
           {t('nav.home')}
         </Button>
-        {screen === 'workspace' && tabs.length > 0 ? (
-          <div className="ml-2 flex min-w-0 flex-1 gap-1 overflow-x-auto">
+        {tabs.length > 0 ? (
+          <div className="ml-1 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-1">
             {tabs.map((tab) => {
               const TabIcon = tab.kind === 'reader' ? BookOpen : FolderKanban
               const label = formatWorkspaceTabLabel(tab)
+              const active = screen === 'workspace' && tab.id === activeTabId
               return (
               <button
                 key={tab.id}
                 type="button"
                 title={tab.path}
+                aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex max-w-[14rem] shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition',
-                  tab.id === activeTabId
-                    ? 'border-primary/50 bg-primary/10 text-foreground'
-                    : 'border-transparent bg-muted/40 text-muted-foreground hover:text-foreground',
+                  'flex h-8 max-w-[14rem] shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors',
+                  active
+                    ? 'border-border bg-card text-foreground shadow-sm'
+                    : 'border-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground',
                 )}
                 onClick={() => {
                   setActiveTabId(tab.id)
@@ -561,7 +568,7 @@ function AppInner() {
                   role="button"
                   tabIndex={0}
                   aria-label={t('workspace.tabs.close')}
-                  className="ml-0.5 shrink-0 rounded px-0.5 hover:bg-destructive/20"
+                  className="ml-0.5 flex size-4 shrink-0 items-center justify-center rounded text-sm leading-none text-muted-foreground/80 hover:bg-destructive/15 hover:text-destructive"
                   onClick={(e) => {
                     e.stopPropagation()
                     void closeTab(tab.id)
@@ -578,20 +585,30 @@ function AppInner() {
               </button>
             )})}
           </div>
-        ) : (
-          <span className="text-sm text-muted-foreground">{t('app.title')}</span>
-        )}
-        <div className="ml-auto flex gap-1">
-          <Button variant="ghost" size="sm" onClick={() => setOverlay('settings')}>
+        ) : null}
+        <div className="ml-auto flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="gap-1.5 text-muted-foreground"
+            onClick={() => setOverlay('settings')}
+          >
+            <Settings2 className="size-3.5" aria-hidden />
             {t('nav.settings')}
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => setOverlay('about')}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="gap-1.5 text-muted-foreground"
+            onClick={() => setOverlay('about')}
+          >
+            <Info className="size-3.5" aria-hidden />
             {t('nav.about')}
           </Button>
         </div>
       </header>
 
-      <main className="flex-1">
+      <main className="min-h-0 flex-1 overflow-y-auto">
         {overlay === 'settings' ? (
           <SettingsView
             theme={theme}

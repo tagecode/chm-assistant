@@ -2,7 +2,15 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { app, BrowserWindow, dialog, ipcMain, protocol, shell } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  nativeTheme,
+  protocol,
+  shell,
+} from 'electron'
 import type { IpcMainInvokeEvent } from 'electron'
 import Store from 'electron-store'
 
@@ -35,6 +43,7 @@ import {
   resolveEffectiveChmEncoding,
   withStoredChmEncoding,
 } from './reader-encoding'
+import { resolveEffectiveChmInvert, withStoredChmInvert } from './reader-invert'
 import { searchChmSessionAsync } from './chm-search'
 import { getCompilerStatus } from './compiler-resolve'
 import {
@@ -134,6 +143,8 @@ let mainWindow: BrowserWindow | null = null
 const chmSearchAbortBySession = new Map<string, AbortController>()
 /** 会话内临时覆盖的正文编码（选择「自动」时清除，回退到按文件记忆/全局默认） */
 const sessionEncodingOverride = new Map<string, string>()
+/** 会话内临时覆盖的「反色阅读」开关（未设置时回退到按文件记忆/默认关闭） */
+const sessionInvertOverride = new Map<string, boolean>()
 
 function resolveFileEncoding(filePath: string): string {
   return resolveEffectiveChmEncoding(
@@ -152,6 +163,15 @@ function resolveSessionEncoding(sessionId: string): string {
     },
     settingsStore.get('readerEncoding'),
   )
+}
+
+function resolveSessionInvert(sessionId: string): boolean {
+  const record = getSessionRecord(sessionId)
+  return resolveEffectiveChmInvert({
+    sessionOverride: sessionInvertOverride.get(sessionId),
+    stored: settingsStore.get('readerInvertByFile'),
+    filePath: record?.filePath,
+  })
 }
 
 function getRecentMaxCount(): number {
@@ -184,6 +204,10 @@ function refreshApplicationMenu() {
 }
 
 function createMainWindow() {
+  const isMac = process.platform === 'darwin'
+  const windowTheme = settingsStore.get('theme')
+  const useDarkChrome =
+    windowTheme === 'dark' || (windowTheme === 'system' && nativeTheme.shouldUseDarkColors)
   const window = new BrowserWindow({
     width: 1280,
     height: 840,
@@ -191,8 +215,15 @@ function createMainWindow() {
     minHeight: 720,
     title: 'CHM Assistant',
     icon: resolveWindowIcon(),
-    autoHideMenuBar: process.platform !== 'darwin' && app.isPackaged,
-    backgroundColor: '#2a1f18',
+    // 自绘窗体：去掉系统标题栏，由渲染进程的 TitleBar 统一提供拖拽区与窗口按钮，
+    // 让 Windows / Linux / macOS 的观感一致（macOS 保留原生红绿灯，内嵌到左上角）。
+    frame: false,
+    titleBarStyle: isMac ? 'hiddenInset' : undefined,
+    trafficLightPosition: isMac ? { x: 16, y: 12 } : undefined,
+    roundedCorners: true,
+    show: false,
+    autoHideMenuBar: process.platform !== 'darwin',
+    backgroundColor: useDarkChrome ? '#111113' : '#f7f6f4',
     webPreferences: {
       preload: path.join(__dirname, 'preload.mjs'),
       contextIsolation: true,
@@ -202,6 +233,21 @@ function createMainWindow() {
   })
 
   mainWindow = window
+
+  window.once('ready-to-show', () => window.show())
+
+  const sendWindowState = () => {
+    if (window.isDestroyed()) return
+    window.webContents.send('window:state-changed', {
+      maximized: window.isMaximized(),
+      fullscreen: window.isFullScreen(),
+      platform: process.platform,
+    })
+  }
+  window.on('maximize', sendWindowState)
+  window.on('unmaximize', sendWindowState)
+  window.on('enter-full-screen', sendWindowState)
+  window.on('leave-full-screen', sendWindowState)
 
   if (process.env.VITE_DEV_SERVER_URL) {
     void window.loadURL(process.env.VITE_DEV_SERVER_URL)
@@ -241,6 +287,35 @@ function registerIpcHandlers() {
     typeof payload === 'object' &&
     payload !== null &&
     isAbsoluteFilePath((payload as { rootPath?: unknown }).rootPath)
+
+  const readWindowState = () => ({
+    maximized: mainWindow?.isMaximized() ?? false,
+    fullscreen: mainWindow?.isFullScreen() ?? false,
+    platform: process.platform as 'win32' | 'darwin' | 'linux' | string,
+  })
+
+  registerHandler('window:get-state', () => readWindowState())
+
+  registerHandler('window:minimize', () => {
+    mainWindow?.minimize()
+  })
+
+  registerHandler('window:toggle-maximize', () => {
+    const window = mainWindow
+    if (!window) return readWindowState()
+    if (window.isFullScreen()) {
+      window.setFullScreen(false)
+    } else if (window.isMaximized()) {
+      window.unmaximize()
+    } else {
+      window.maximize()
+    }
+    return readWindowState()
+  })
+
+  registerHandler('window:close', () => {
+    mainWindow?.close()
+  })
 
   registerHandler('app:get-metadata', () => ({
     name: app.getName(),
@@ -476,6 +551,7 @@ function registerIpcHandlers() {
     chmSearchAbortBySession.get(sessionId)?.abort()
     chmSearchAbortBySession.delete(sessionId)
     sessionEncodingOverride.delete(sessionId)
+    sessionInvertOverride.delete(sessionId)
     closeChmSession(sessionId)
   })
 
@@ -510,6 +586,38 @@ function registerIpcHandlers() {
       )
       settingsStore.set('readerEncodingByFile', next)
       return { ok: true as const, encoding: payload.encoding }
+    },
+  )
+
+  registerHandler('chm:get-session-invert', (_event, sessionId: string) =>
+    isSessionId(sessionId) ? resolveSessionInvert(sessionId) : false,
+  )
+
+  registerHandler(
+    'chm:set-session-invert',
+    (_event, payload: { sessionId: string; enabled: boolean }) => {
+      if (
+        typeof payload !== 'object' ||
+        payload === null ||
+        !isSessionId(payload.sessionId) ||
+        typeof payload.enabled !== 'boolean'
+      ) {
+        return { ok: false as const, message: 'invalid payload' }
+      }
+      const record = getSessionRecord(payload.sessionId)
+      if (!record) {
+        return { ok: false as const, message: 'unknown session' }
+      }
+      sessionInvertOverride.set(payload.sessionId, payload.enabled)
+      settingsStore.set(
+        'readerInvertByFile',
+        withStoredChmInvert(
+          settingsStore.get('readerInvertByFile'),
+          record.filePath,
+          payload.enabled,
+        ),
+      )
+      return { ok: true as const, enabled: payload.enabled }
     },
   )
 

@@ -120,14 +120,14 @@ function TreeContextMenu({
 
   return (
     <div
-      className="fixed z-50 min-w-[10rem] overflow-hidden rounded-md border border-border bg-popover py-1 text-sm shadow-md"
+      className="fixed z-50 min-w-[10rem] overflow-hidden rounded-lg border border-border bg-popover p-1 text-sm shadow-lg"
       style={{ left: target.x, top: target.y }}
       onClick={(e) => e.stopPropagation()}
     >
       {onNewPage ? (
         <button
           type="button"
-          className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-muted"
+          className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-accent"
           onClick={() => {
             onNewPage(target.node)
             onClose()
@@ -140,7 +140,7 @@ function TreeContextMenu({
       {onNewFolder ? (
         <button
           type="button"
-          className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-muted"
+          className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-accent"
           onClick={() => {
             onNewFolder(target.node)
             onClose()

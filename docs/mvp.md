@@ -152,7 +152,7 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 | 属性 | 内容 |
 |------|------|
 | 最近评估 | 2026-12-05 |
-| 评估依据 | 仓库实现 + `pnpm run test:mvp`（30 通过 / 0 失败 / 1 跳过，跳过为超大 CHM 人工项；2026-12-05 复核修复见 §11.11～§11.16） |
+| 评估依据 | 仓库实现 + `pnpm run test:mvp`（33 通过 / 0 失败 / 1 跳过，跳过为超大 CHM 人工项；2026-12-05 复核修复见 §11.11～§11.19） |
 | 范围 | §1～§7（不含 §8 Post-MVP） |
 
 ### 11.1 状态图例
@@ -177,12 +177,12 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 | §4 CHM 阅读器 | 8 | 8 | 0 | 0 | 0 | ~100% |
 | §5 搜索与会话 | 7 | 7 | 0 | 0 | 0 | ~100% |
 | §6 Markdown 创作 | 12 | 12 | 0 | 0 | 0 | ~100% |
-| §7 测试与验收 | 5 | 2 | 2 | 0 | 1 | 自动化 30/0/1 通过；人工签核待完成 |
+| §7 测试与验收 | 5 | 2 | 2 | 0 | 1 | 自动化 33/0/1 通过；人工签核待完成 |
 | **合计（§1～§7）** | **51** | **44** | **6** | **0** | **1** | **按条目自评约 87%；⚠️ 与 🟡 过半折算约 88%。2026-12-05 已修 4 个 P0（§11.11）、完成 P1/P2 共 6 项（§11.12）并收尾 3 个缺口（§11.13），剩余缺口集中在 §7 人工签核与 mac/linux 安装包验证** |
 
 **里程碑粗估**：M1 阅读 ~100% · M2 搜索/会话 ~100%（5.6 真实进度已补） · M3 创作/编译 ~100%。
 
-**发布建议**：主链路可演示；`test:mvp` 30/0/1 通过（2026-12-05，win32-x64；GBK 打开/目录/正文/全文搜索/页内关键词、目录滚动同步、编译中文闭环均自动通过）。2026-12-05 已修复 4 个 P0（§11.11）、完成 P1/P2 共 6 项（§11.12）、收尾 3 个缺口（§11.13）、IPC 白名单（§11.14）、纯 ASCII 解码修复（§11.15）、Windows 启动 GPU 探测噪声修复（§11.16），并产出可启动的 v0.2.0 安装包。请按 [mvp-acceptance-signoff.md](./mvp-acceptance-signoff.md) 完成 §7 人工签核后再标「MVP 可发布」。
+**发布建议**：主链路可演示；`test:mvp` 33/0/1 通过（2026-12-05，win32-x64；GBK 打开/目录/正文/全文搜索/页内关键词、目录滚动同步、编译中文闭环均自动通过）。2026-12-05 已修复 4 个 P0（§11.11）、完成 P1/P2 共 6 项（§11.12）、收尾 3 个缺口（§11.13）、IPC 白名单（§11.14）、纯 ASCII 解码修复（§11.15）、Windows 启动 GPU 探测噪声修复（§11.16）、界面重绘（§11.17）、原生控件重绘（§11.18）、反色阅读（§11.19），并产出可启动的 v0.2.0 安装包。请按 [mvp-acceptance-signoff.md](./mvp-acceptance-signoff.md) 完成 §7 人工签核后再标「MVP 可发布」。
 
 ### 11.3 §1 工程与架构
 
@@ -272,7 +272,7 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 
 ### 11.10 建议优先补齐（发版前）
 
-1. **§7 人工签核**：`test:mvp` 已于 2026-12-05 在 win32-x64 上 30/0/1 通过（跳过为超大 CHM 人工项）。自动化基线已写入 [mvp-acceptance-signoff.md](./mvp-acceptance-signoff.md)，7.1～7.5 的界面与安装包勾选仍待人工完成。
+1. **§7 人工签核**：`test:mvp` 已于 2026-12-05 在 win32-x64 上 33/0/1 通过（跳过为超大 CHM 人工项）。自动化基线已写入 [mvp-acceptance-signoff.md](./mvp-acceptance-signoff.md)，7.1～7.5 的界面与安装包勾选仍待人工完成。
 2. **超大样例（7.4.large）**：设置 `CHM_ASSISTANT_LARGE_SAMPLE` 解锁最后一项自动用例。
 3. **§7.5**：mac / linux 安装包构建后人工安装验证（win-x64 NSIS 已通过自动检测）。
 4. （可选）**§1.5 进一步收紧**：IPC 入参白名单/长度上限（当前已做越界与 sender 校验，错误信息已脱敏）。
@@ -349,6 +349,48 @@ Windows 上部分 AMD 显卡驱动在 Chromium 探测 DirectComposition 视频�
 该探测只用于视频 overlay 路径（`ui/gl/dc_layer_tree.cc` 的 `DCLayerTree::InitializeVideoProcessor`），失败后 Chromium 会调用 `DisableDirectCompositionOverlays()` 回退到普通合成，窗口照常渲染，属于无害日志而非崩溃原因。修复：`electron/main.ts` 在 app ready 之前对 Windows 追加 `app.commandLine.appendSwitch('disable-direct-composition-video-overlays')`，彻底跳过这条探测；CHM 阅读器不涉及视频叠层，无功能损失。
 
 验证：`app.commandLine.hasSwitch()` 探针返回 `true`；`pnpm dev` 正常起窗口、`pnpm run test:e2e` 5 项通过、`pnpm run test:mvp` 30/0/1、`pnpm run build` 通过。若后续需要浏览器视频 overlay 能力（如内嵌视频），删除该开关即可。
+
+### 11.17 2026-12-05 界面重绘：无边框窗口 + 跨平台统一外观
+
+问题：窗口使用系统原生标题栏与窗体，工具条由各视图自己拼装（阅读器工具栏换行、创作页按钮拥挤），三套主题的色板与字体在不同平台上观感不一致。
+
+改动：
+
+- **无边框窗口**：`electron/main.ts` 改为 `frame: false`，macOS 用 `titleBarStyle: 'hiddenInset'` + `trafficLightPosition` 保留系统红绿灯；窗口 `show: false` + `ready-to-show` 后再显示，避免白屏闪烁；`backgroundColor` 随主题给出浅/深底色。
+- **自绘标题栏**：新增 `src/components/app-title-bar.tsx`。40px 高、整条 `-webkit-app-region: drag`（按钮 `no-drag`），左侧应用标识，右侧 Windows/Linux 显示最小化、最大化/还原、关闭（Windows 风格方框字形），macOS 留出红绿灯内边距；双击拖拽区由系统处理最大化。
+- **窗口控制 IPC**：新增 `window:get-state` / `window:minimize` / `window:toggle-maximize` / `window:close` 与广播 `window:state-changed`（经 `window:state-changed` 让自绘按钮同步最大化/全屏状态），类型见 `WindowState`，`BrowserWindow` 的 `maximize`/`unmaximize`/`enter-full-screen`/`leave-full-screen` 事件驱动广播。
+- **统一外壳**：`app-root.tsx` 改为「标题栏 + 48px 导航条 + 可滚动主区」；导航条常驻已打开的标签（不再只在工作台显示），首页/设置/关于为同一套按钮样式；`body` 不再滚动，滚动收敛到主区。
+- **视觉系统**：`src/index.css` 暖中性底色 + 靛蓝主色（暗色主题对应提亮的同色相）、`--radius` 统一圆角、跨平台字体栈（Inter → -apple-system → Segoe UI → PingFang/微软雅黑 → Noto Sans CJK）、统一细滚动条与选中色。
+- **阅读器/创作页工具条**：阅读器合并为单行 48px 分组工具条（导航 / 缩放 / 适宽分段控件 / 查找复制 / 编码下拉 / 面包屑右对齐），侧栏标签改为胶囊式；创作页工具条同高、侧栏同底色；首页 hero 卡片化、操作卡片等高；设置与关于改为分组卡片。
+
+验证：`tsc -b` 0、`lint` 0、`build` 0；打包态 CDP 截图复核（首页/阅读器/设置/关于、浅色与深色、最大化与还原），`window:get-state` 与 `toggle-maximize` 往返状态正确；`test:e2e` 5 项通过（浏览器预览下自绘按钮自动隐藏）；`test:mvp` 升为 **31 通过 / 0 失败 / 1 跳过**（新增 `static.shell.frameless`）。已知取舍：无边框窗口不再显示系统菜单栏（`autoHideMenuBar` 保留快捷键），全屏时自绘按钮隐藏。
+
+### 11.18 2026-12-05 原生控件重绘：下拉、复选与页面级视觉收口
+
+问题：界面外壳重绘后，阅读器工具条的编码下拉仍是系统原生 `<select>`（Windows 弹出的是操作系统菜单），项目属性里的两个选项是原生 `<input type="checkbox">`，设置页数字输入带系统步进箭头；CHM 页面内的滚动条与选中色来自页面自身，与外壳不一致；Monaco 编辑器硬编码深色，浅色主题下与外壳割裂。
+
+改动：
+
+- **下拉组件**：新增 `src/components/ui/select.tsx`（基于 `radix-ui` 的 `Select`，含 `Trigger/Value/Content/Item/Label/Separator` 与上下滚动按钮，`variant: 'outline' | 'ghost'`、`size: 'sm' | 'default'`）。阅读器「正文字符编码」改为 ghost 变体下拉，弹层为应用内浮层（对齐、阴影、选中勾选、键盘导航与屏幕阅读器语义均由 Radix 提供）。
+- **复选框组件**：新增 `src/components/ui/checkbox.tsx`（Radix `Checkbox`），替换项目属性对话框中的「编译完成后用阅读器打开」「兼容 Windows 帮助查看器」。
+- **页面级样式**：新增 `electron/chm-page-style.ts`，在 `chm:` 响应 HTML 时注入 `<style data-chm-assistant-style>`，统一 CHM 页面滚动条（10px 细条、圆角、半透明滑块）与文本选中色；`electron/chm-protocol.ts` 在链接改写后、脚本注入前调用，重复注入自动跳过，并有 `tests/unit/chm-page-style.test.ts` 覆盖 head 注入 / body 兜底 / 幂等。
+- **编辑器主题**：`composer-editor.tsx` 用 `MutationObserver` 监听 `document.documentElement` 的 class，深色主题用 `vs-dark`、浅色与护眼用 `light`，切换主题即时生效。
+- **数字输入**：`src/index.css` 隐藏 `input[type=number]` 的系统步进箭头（`appearance: textfield`），保留输入与失焦钳制逻辑。
+- **右键菜单**：项目树右键菜单改为圆角面板 + 圆角菜单项 + `hover:bg-accent`，与下拉弹层同一视觉语言。
+
+验证：`tsc -b` 0；打包态/开发态 CDP 截图复核（编码下拉展开态浅色与深色、项目属性复选框、浅色主题下 Monaco 背景 `rgb(255,255,254)`、数字输入 `appearance: textfield`）；单元测试新增 3 例；`test:mvp` 升为 **32 通过 / 0 失败 / 1 跳过**（新增 `static.ui.controls`：视图内无原生 `<select>`/checkbox，且存在自绘 Select/Checkbox、页面样式注入与 Monaco 主题跟随）。已知取舍：CHM 正文保持作者原始配色（阅读保真优先，深色主题只作用于外壳与浮层）；需要深底正文时用 §11.19 的「反色阅读」显示层开关。
+
+### 11.19 2026-12-05 反色阅读：深色主题下的正文显示层开关
+
+问题：切到深色/护眼主题后，外壳与浮层变深，但 CHM 正文 iframe 仍是作者的白底黑字，夜间阅读刺眼且视觉割裂。
+
+改动：
+
+- **显示层反色**：阅读器工具条新增「反色阅读」开关（`Contrast` 图标，`aria-pressed`），开启后给 `iframe` 加 `.chm-invert-content { filter: invert(1) hue-rotate(180deg) }`——只反转显示，`hue-rotate(180deg)` 把色相转回，图片与链接不会变成负片，不改页面 HTML/CSS，打印与复制不受影响。
+- **默认关闭 + 按文件记忆**：`electron/reader-invert.ts` 提供 `chmInvertKey`/`resolveStoredChmInvert`/`withStoredChmInvert`/`resolveEffectiveChmInvert`；`electron-store` 新增 `readerInvertByFile`；主进程新增 `chm:get-session-invert`、`chm:set-session-invert`（会话覆盖 → 按文件记忆 → 默认 false），关闭会话时清理会话级覆盖。
+- **不自动跟随主题**：仅在用户点击后生效，避免浅色主题下误反色；切换 CHM 文件时各文件记住自己的选择。
+
+验证：`tsc -b` 0；`tests/unit/reader-invert.test.ts` 3 例（键归一化、记忆写入与清除、三级优先级）；`test:mvp` 升为 **33 通过 / 0 失败 / 1 跳过**（新增 `static.reader.invert`：存在 `reader-invert.ts`、主进程有 `chm:set-session-invert`、视图有 `toggleInvert` 与 `chm-invert-content`、样式含 `hue-rotate(180deg)`）。已知取舍：反色是像素级反相，照片/截图颜色不保真；若个别页面已自带深色背景，反色后反而变浅。
 
 
 ---

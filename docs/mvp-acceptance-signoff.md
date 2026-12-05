@@ -16,10 +16,10 @@
 **最近一次自动化摘要**（填写 `test:mvp` 输出或报告中的通过/失败/跳过数）：
 
 ```
-通过: 30  失败: 0  跳过: 1  平台: win32-x64
+通过: 33  失败: 0  跳过: 1  平台: win32-x64
 ```
 
-> 唯一跳过项为人工项：超大 CHM（7.4.large，未设置 `CHM_ASSISTANT_LARGE_SAMPLE`）。GBK 样例（7.1）已入库 `test/fixtures/gbk/sample.chm`：打开、目录非空、正文中文、全文搜索「的」（5 条）、页内关键词「页内查找」（`/docs/search.html`）均自动通过。目录滚动同步回报锚点 `b`。7.5 安装包检查已改为「当前版本产物 + `latest.yml` 版本一致」，v0.2.0 NSIS/portable 已产出并实测启动。2026-12-05 完成 P1/P2 后新增 4 项静态检查（路径/IPC 防护、编码记忆、编译流式、外壳 CSP+sandbox），收尾 §1.5/§1.7/§6.2 后又补 2 项（错误脱敏、编辑器按需加载），并新增 1 项 IPC 入参白名单检查（`static.ipc.validation`），2026-12-05 又修复纯 ASCII 页面乱码并新增 `static.decode.ascii-safe`，总计 31 项（30 通过 / 1 人工跳过）。下面各表的 ☐ 仍是界面与安装包的人工项，本次没有代替勾选。
+> 唯一跳过项为人工项：超大 CHM（7.4.large，未设置 `CHM_ASSISTANT_LARGE_SAMPLE`）。GBK 样例（7.1）已入库 `test/fixtures/gbk/sample.chm`：打开、目录非空、正文中文、全文搜索「的」（5 条）、页内关键词「页内查找」（`/docs/search.html`）均自动通过。目录滚动同步回报锚点 `b`。7.5 安装包检查已改为「当前版本产物 + `latest.yml` 版本一致」，v0.2.0 NSIS/portable 已产出并实测启动。2026-12-05 完成 P1/P2 后新增 4 项静态检查（路径/IPC 防护、编码记忆、编译流式、外壳 CSP+sandbox），收尾 §1.5/§1.7/§6.2 后又补 2 项（错误脱敏、编辑器按需加载），并新增 1 项 IPC 入参白名单检查（`static.ipc.validation`），2026-12-05 又修复纯 ASCII 页面乱码并新增 `static.decode.ascii-safe`，界面重绘后补 `static.shell.frameless`，原生控件重绘后补 `static.ui.controls`，反色阅读后补 `static.reader.invert`，总计 34 项（33 通过 / 1 人工跳过）。下面各表的 ☐ 仍是界面与安装包的人工项，本次没有代替勾选。
 
 ## 2026-12-05 UI / 端到端复检记录（自动化 + 打包态 CDP）
 

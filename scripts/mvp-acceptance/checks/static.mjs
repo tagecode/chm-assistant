@@ -214,6 +214,77 @@ export function runStaticChecks() {
       : '需在 vite 构建时注入 CSP，并给 BrowserWindow 开启 sandbox',
   })
 
+  const titleBarPath = path.join(ROOT, 'src/components/app-title-bar.tsx')
+  const titleBarSource = fs.existsSync(titleBarPath)
+    ? fs.readFileSync(titleBarPath, 'utf8')
+    : ''
+  const appCssSource = fs.readFileSync(path.join(ROOT, 'src/index.css'), 'utf8')
+  const framelessShell =
+    mainSource.includes('frame: false') &&
+    mainSource.includes("'window:get-state'") &&
+    titleBarSource.includes('app-drag') &&
+    titleBarSource.includes("t('window.minimize')") &&
+    titleBarSource.includes("t('window.close')") &&
+    appCssSource.includes('-webkit-app-region: drag')
+  out.push({
+    id: 'static.shell.frameless',
+    title: '无边框窗口 + 自绘标题栏（跨平台统一外观）',
+    status: framelessShell ? 'pass' : 'fail',
+    message: framelessShell
+      ? 'BrowserWindow frame: false；标题栏自绘（拖拽区 + 最小化/最大化/关闭走 IPC）'
+      : '需 frame: false、window:* IPC 与自绘标题栏组件',
+  })
+
+  const selectUiSource = fs.readFileSync(path.join(ROOT, 'src/components/ui/select.tsx'), 'utf8')
+  const checkboxUiSource = fs.readFileSync(
+    path.join(ROOT, 'src/components/ui/checkbox.tsx'),
+    'utf8',
+  )
+  const composerEditorBundleSource = fs.readFileSync(
+    path.join(ROOT, 'src/components/composer/composer-editor.tsx'),
+    'utf8',
+  )
+  const chmProtocolSource = fs.readFileSync(path.join(ROOT, 'electron/chm-protocol.ts'), 'utf8')
+  const nativeControls = ['reader-view.tsx', 'composer-view.tsx', 'settings-view.tsx']
+    .map((file) => fs.readFileSync(path.join(ROOT, 'src/views', file), 'utf8'))
+    .some((source) => /<select[\s>]/.test(source) || source.includes('type="checkbox"'))
+  const selfDrawnControls =
+    selectUiSource.includes('SelectPrimitive') &&
+    checkboxUiSource.includes('CheckboxPrimitive') &&
+    chmProtocolSource.includes('injectChmPageStyle') &&
+    composerEditorBundleSource.includes('MutationObserver')
+  out.push({
+    id: 'static.ui.controls',
+    title: '原生控件全部自绘（下拉/复选/页面滚动条/Monaco 主题跟随）',
+    status: !nativeControls && selfDrawnControls ? 'pass' : 'fail',
+    message:
+      !nativeControls && selfDrawnControls
+        ? '无原生 <select>/checkbox；Select/Checkbox 基于 radix-ui；CHM 页面注入滚动条样式；Monaco 跟随主题'
+        : '仍有原生下拉/复选框，或缺少自绘 Select/Checkbox 与页面样式注入',
+  })
+
+  const readerInvertPath = path.join(ROOT, 'electron/reader-invert.ts')
+  const readerInvertSource = fs.existsSync(readerInvertPath)
+    ? fs.readFileSync(readerInvertPath, 'utf8')
+    : ''
+  const readerViewSource = fs.readFileSync(path.join(ROOT, 'src/views/reader-view.tsx'), 'utf8')
+  const mainProcessSource = fs.readFileSync(path.join(ROOT, 'electron/main.ts'), 'utf8')
+  const indexCssSource = fs.readFileSync(path.join(ROOT, 'src/index.css'), 'utf8')
+  const readerInvertWired =
+    readerInvertSource.includes('resolveEffectiveChmInvert') &&
+    mainProcessSource.includes("'chm:set-session-invert'") &&
+    readerViewSource.includes('toggleInvert') &&
+    readerViewSource.includes('chm-invert-content') &&
+    indexCssSource.includes('hue-rotate(180deg)')
+  out.push({
+    id: 'static.reader.invert',
+    title: '反色阅读：显示层开关、按 CHM 记忆、不改文件',
+    status: readerInvertWired ? 'pass' : 'fail',
+    message: readerInvertWired
+      ? '工具栏开关 + hue-rotate 显示层反色；选择按文件记忆'
+      : '缺少反色阅读的开关、记忆或显示层样式',
+  })
+
   const errorTextPath = path.join(ROOT, 'electron/error-text.ts')
   const errorTextSource = fs.existsSync(errorTextPath)
     ? fs.readFileSync(errorTextPath, 'utf8')

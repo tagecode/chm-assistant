@@ -1,4 +1,12 @@
-import { forwardRef, lazy, Suspense, useEffect, useImperativeHandle, useRef } from 'react'
+import {
+  forwardRef,
+  lazy,
+  Suspense,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react'
 import type { OnMount } from '@monaco-editor/react'
 import type { editor } from 'monaco-editor'
 
@@ -26,10 +34,21 @@ export const ComposerEditor = forwardRef<ComposerEditorHandle, ComposerEditorPro
   function ComposerEditor({ initialValue, onChange, loadingLabel, onSave, filePath }, ref) {
     const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null)
     const onSaveRef = useRef(onSave)
+    const [monacoTheme, setMonacoTheme] = useState<'light' | 'vs-dark'>('light')
 
     useEffect(() => {
       onSaveRef.current = onSave
     }, [onSave])
+
+    // 跟随应用主题：浅色/护眼用 light，深色用 vs-dark，避免编辑器与外壳色彩割裂。
+    useEffect(() => {
+      const root = document.documentElement
+      const sync = () => setMonacoTheme(root.classList.contains('dark') ? 'vs-dark' : 'light')
+      sync()
+      const observer = new MutationObserver(sync)
+      observer.observe(root, { attributes: true, attributeFilter: ['class'] })
+      return () => observer.disconnect()
+    }, [])
 
     const handleMount: OnMount = (ed, monaco) => {
       editorRef.current = ed
@@ -89,7 +108,7 @@ export const ComposerEditor = forwardRef<ComposerEditorHandle, ComposerEditorPro
           height="100%"
           path={filePath}
           defaultLanguage="markdown"
-          theme="vs-dark"
+          theme={monacoTheme}
           defaultValue={initialValue}
           onChange={(v) => onChange(v ?? '')}
           onMount={handleMount}

@@ -143,36 +143,42 @@ export function HomeView({
 
   return (
     <div
-      className="mx-auto flex min-h-[calc(100vh-3.5rem)] max-w-5xl flex-col gap-10 px-6 py-12"
+      className="mx-auto flex min-h-full max-w-5xl flex-col gap-10 px-6 py-12"
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => void handleDrop(e)}
     >
-      <header className="space-y-2">
-        <p className="text-sm font-medium text-primary">{t('home.welcome')}</p>
+      <header className="space-y-3 rounded-2xl border border-border/60 bg-gradient-to-br from-card via-card to-accent/50 px-6 py-8 shadow-sm">
+        <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+          {t('home.welcome')}
+        </p>
         <h1 className="text-3xl font-semibold tracking-tight text-balance">
           {t('app.title')}
         </h1>
-        <p className="text-muted-foreground">{t('app.motto')}</p>
+        <p className="max-w-xl text-muted-foreground">{t('app.motto')}</p>
       </header>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card
-          className="cursor-pointer border-border/80 transition hover:border-primary/40 hover:shadow-md"
+          className="flex h-full cursor-pointer flex-col border-border/70 bg-card/80 transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
           onClick={() => void handleOpenChm()}
         >
           <CardHeader>
-            <BookOpen className="mb-2 size-8 text-primary" />
+            <span className="mb-3 flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <BookOpen className="size-5" aria-hidden />
+            </span>
             <CardTitle>{t('home.openChm')}</CardTitle>
             <CardDescription>{t('home.openChmDesc')}</CardDescription>
           </CardHeader>
         </Card>
-        <Card className="border-border/80 transition hover:border-primary/40 hover:shadow-md">
+        <Card className="flex h-full flex-col border-border/70 bg-card/80 transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md">
           <CardHeader>
-            <FolderKanban className="mb-2 size-8 text-primary" />
+            <span className="mb-3 flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <FolderKanban className="size-5" aria-hidden />
+            </span>
             <CardTitle>{t('home.newProject')}</CardTitle>
             <CardDescription>{t('home.newProjectDesc')}</CardDescription>
           </CardHeader>
-          <CardFooter className="gap-2 pt-0">
+          <CardFooter className="mt-auto gap-2 pt-0">
             <Button
               size="sm"
               className="flex-1"
@@ -191,7 +197,7 @@ export function HomeView({
           </CardFooter>
         </Card>
         <Card
-          className="cursor-pointer border-border/80 transition hover:border-primary/40 hover:shadow-md"
+          className="flex h-full cursor-pointer flex-col border-border/70 bg-card/80 transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
           onClick={() =>
             document.getElementById('home-recent')?.scrollIntoView({
               behavior: 'smooth',
@@ -200,7 +206,9 @@ export function HomeView({
           }
         >
           <CardHeader>
-            <Clock className="mb-2 size-8 text-primary" />
+            <span className="mb-3 flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Clock className="size-5" aria-hidden />
+            </span>
             <CardTitle>{t('home.recent')}</CardTitle>
             <CardDescription>{t('home.recentDesc')}</CardDescription>
           </CardHeader>
@@ -227,20 +235,40 @@ export function HomeView({
           </p>
         ) : (
           <ul className="space-y-2">
-            {recents.map((item) => (
+            {recents.map((item) => {
+              const parts = item.path.split(/[\\/]/)
+              const name = parts.pop() ?? item.path
+              const separator = item.path.includes('\\') ? '\\' : '/'
+              const dir = parts.join(separator)
+              return (
               <li key={`${item.type}-${item.path}`}>
                 <button
                   type="button"
-                  className="flex w-full items-center justify-between rounded-xl border border-border/60 bg-card/60 px-4 py-3 text-left text-sm transition hover:bg-card"
+                  className="group flex w-full items-center gap-3 rounded-xl border border-border/60 bg-card/70 px-4 py-3 text-left text-sm transition hover:border-primary/30 hover:bg-card hover:shadow-sm"
                   onClick={() => void openRecent(item)}
                 >
-                  <span className="truncate font-medium">{item.path}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {item.type === 'chm' ? 'CHM' : 'Project'}
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground group-hover:text-primary">
+                    {item.type === 'chm' ? (
+                      <BookOpen className="size-4" aria-hidden />
+                    ) : (
+                      <FolderKanban className="size-4" aria-hidden />
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{name}</span>
+                    {dir ? (
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {dir}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                    {item.type === 'chm' ? 'CHM' : 'PROJ'}
                   </span>
                 </button>
               </li>
-            ))}
+              )
+            })}
           </ul>
         )}
       </section>

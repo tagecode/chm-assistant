@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { ChevronLeft, ChevronRight, Copy, Minus, Plus, Search, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Contrast, Copy, Minus, Plus, Search, X } from 'lucide-react'
 
 import { useAppDialog } from '@/components/app-dialog'
 import { Button } from '@/components/ui/button'
 import { ChmLoadingPanel } from '@/components/chm-loading-panel'
 import { HighlightedText } from '@/components/highlighted-text'
 import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { useI18n } from '@/i18n/i18n-context'
 import type { MessageKey } from '@/i18n/zh-Hans'
 import { buildChmPageUrl } from '@/lib/chm-url'
@@ -344,6 +351,7 @@ export function ReaderView({
   const [widthMode, setWidthMode] = useState<ReaderWidthMode>(initial.widthMode)
   /** 当前会话生效的正文编码（会话覆盖 → 按文件记忆 → 全局默认） */
   const [encoding, setEncoding] = useState(readerEncoding)
+  const [invert, setInvert] = useState(false)
 
   const [findOpen, setFindOpen] = useState(false)
   const [findQuery, setFindQuery] = useState('')
@@ -420,6 +428,37 @@ export function ReaderView({
     },
     [tab.sessionId],
   )
+
+  // 反色阅读：按 CHM 文件记忆；默认关闭，只在用户点击后生效
+  useEffect(() => {
+    let cancelled = false
+    const api = window.electronAPI
+    if (!api) {
+      setInvert(false)
+      return
+    }
+    void api.getChmSessionInvert(tab.sessionId).then((value) => {
+      if (!cancelled) {
+        setInvert(value)
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [tab.sessionId])
+
+  const toggleInvert = useCallback(async () => {
+    const api = window.electronAPI
+    const next = !invert
+    if (!api) {
+      setInvert(next)
+      return
+    }
+    const res = await api.setChmSessionInvert(tab.sessionId, next)
+    if (res.ok) {
+      setInvert(next)
+    }
+  }, [invert, tab.sessionId])
 
   useEffect(() => {
     const api = window.electronAPI
@@ -664,76 +703,95 @@ export function ReaderView({
   const zoomStyle: CSSProperties = { zoom: `${zoomPercent}%` }
 
   return (
-    <div className="flex h-[calc(100vh-3.5rem)] flex-col border-t border-border/60">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border/60 px-2 py-2">
-        <div className="flex gap-1">
+    <div className="flex h-full flex-col">
+      <div className="flex h-12 shrink-0 items-center gap-1 overflow-hidden border-b border-border/60 bg-card/40 px-2">
+        <div className="flex items-center gap-0.5">
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="icon"
             className="size-8"
             aria-label={t('reader.nav.back')}
+            title={t('reader.nav.back')}
             onClick={() => iframeRef.current?.contentWindow?.history.back()}
           >
             <ChevronLeft className="size-4" />
           </Button>
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="icon"
             className="size-8"
             aria-label={t('reader.nav.forward')}
+            title={t('reader.nav.forward')}
             onClick={() => iframeRef.current?.contentWindow?.history.forward()}
           >
             <ChevronRight className="size-4" />
           </Button>
         </div>
-        <div className="flex items-center gap-1">
+
+        <ToolbarDivider />
+
+        <div className="flex items-center">
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="icon"
             className="size-8"
             onClick={() => setZoomPercent(clampZoom(zoomPercent - 10))}
             aria-label={t('reader.zoom.out')}
+            title={t('reader.zoom.out')}
           >
             <Minus className="size-4" />
           </Button>
-          <span className="w-12 text-center text-xs tabular-nums">{zoomPercent}%</span>
+          <span className="w-11 text-center text-xs tabular-nums text-muted-foreground">
+            {zoomPercent}%
+          </span>
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="icon"
             className="size-8"
             onClick={() => setZoomPercent(clampZoom(zoomPercent + 10))}
             aria-label={t('reader.zoom.in')}
+            title={t('reader.zoom.in')}
           >
             <Plus className="size-4" />
           </Button>
+        </div>
+
+        <ToolbarDivider />
+
+        <div className="flex items-center rounded-md border border-input/80 p-0.5">
           <Button
             type="button"
-            variant={widthMode === 'fit' ? 'secondary' : 'outline'}
+            variant={widthMode === 'fit' ? 'secondary' : 'ghost'}
             size="sm"
-            className="h-8 text-xs"
+            className="h-6 rounded-sm px-2 text-xs"
+            aria-pressed={widthMode === 'fit'}
             onClick={() => setWidthMode('fit')}
           >
             {t('reader.width.fit')}
           </Button>
           <Button
             type="button"
-            variant={widthMode === 'full' ? 'secondary' : 'outline'}
+            variant={widthMode === 'full' ? 'secondary' : 'ghost'}
             size="sm"
-            className="h-8 text-xs"
+            className="h-6 rounded-sm px-2 text-xs"
+            aria-pressed={widthMode === 'full'}
             onClick={() => setWidthMode('full')}
           >
             {t('reader.width.full')}
           </Button>
         </div>
+
+        <ToolbarDivider />
+
         <Button
           type="button"
-          variant={findOpen ? 'secondary' : 'outline'}
+          variant={findOpen ? 'secondary' : 'ghost'}
           size="sm"
-          className="h-8 gap-1 text-xs"
+          className="h-8 gap-1.5 text-xs"
           aria-pressed={findOpen}
           onClick={toggleFindBar}
         >
@@ -742,29 +800,49 @@ export function ReaderView({
         </Button>
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="sm"
-          className="h-8 gap-1 text-xs"
+          className="h-8 gap-1.5 text-xs"
           title={t('reader.copyPage')}
           onClick={() => void copyFromReader()}
         >
           <Copy className="size-3.5" />
           {t('reader.copy')}
         </Button>
-        <select
-          aria-label={t('reader.encoding')}
-          title={t('reader.encoding')}
-          className="h-8 rounded-md border border-input bg-background px-1.5 text-xs text-muted-foreground"
-          value={encoding}
-          onChange={(e) => void changeEncoding(e.target.value)}
+
+        <Select value={encoding} onValueChange={(next) => void changeEncoding(next)}>
+          <SelectTrigger
+            size="sm"
+            variant="ghost"
+            aria-label={t('reader.encoding')}
+            title={t('reader.encoding')}
+            className="ml-1 h-8 w-[9.5rem] cursor-pointer gap-1 text-xs text-muted-foreground"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="start" className="min-w-(--radix-select-trigger-width)">
+            {ENCODING_OPTIONS.map((opt) => (
+              <SelectItem key={opt.value} value={opt.value} className="text-xs">
+                {t(opt.labelKey)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Button
+          type="button"
+          variant={invert ? 'secondary' : 'ghost'}
+          size="sm"
+          className="h-8 gap-1.5 text-xs"
+          title={t('reader.invertHint')}
+          aria-pressed={invert}
+          onClick={() => void toggleInvert()}
         >
-          {ENCODING_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {t(opt.labelKey)}
-            </option>
-          ))}
-        </select>
-        <div className="min-w-0 flex-1 text-xs text-muted-foreground">
+          <Contrast className="size-3.5" />
+          {t('reader.invert')}
+        </Button>
+
+        <div className="ml-auto hidden min-w-0 pl-2 text-right text-xs text-muted-foreground lg:block">
           {tab.chmTitle ? (
             <span className="font-medium text-foreground">{tab.chmTitle}</span>
           ) : null}
@@ -798,7 +876,7 @@ export function ReaderView({
       ) : null}
 
       <div className="flex min-h-0 flex-1">
-        <aside className="flex w-[280px] shrink-0 flex-col border-r border-border/60 bg-muted/20">
+        <aside className="flex w-[272px] shrink-0 flex-col border-r border-border/60 bg-card/30">
           <SidePanelTabs
             side={side}
             sideLabel={sideLabel}
@@ -873,6 +951,7 @@ export function ReaderView({
                 className={cn(
                   'min-h-0 flex-1 w-full border-0 bg-background transition-opacity duration-200',
                   pageLoading ? 'opacity-0' : 'opacity-100',
+                  invert && 'chm-invert-content',
                 )}
                 src={frameSrc}
                 sandbox="allow-scripts allow-same-origin allow-popups"
@@ -895,16 +974,16 @@ function SidePanelTabs({
   onSideChange: (k: ReaderSidePanel) => void
 }) {
   return (
-    <div className="flex border-b border-border/60 text-xs font-medium">
+    <div className="flex gap-0.5 border-b border-border/60 bg-card/30 px-2 py-1.5">
       {SIDE_PANELS.map((key) => (
         <button
           key={key}
           type="button"
           className={cn(
-            'flex-1 px-1 py-2 transition',
+            'flex-1 rounded-md px-1 py-1.5 text-xs font-medium transition-colors',
             side === key
-              ? 'border-b-2 border-primary bg-background text-foreground'
-              : 'text-muted-foreground hover:text-foreground',
+              ? 'bg-background text-foreground shadow-sm'
+              : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
           )}
           onClick={() => onSideChange(key)}
         >
@@ -913,4 +992,8 @@ function SidePanelTabs({
       ))}
     </div>
   )
+}
+
+function ToolbarDivider() {
+  return <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" />
 }

@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/dialog'
 import { UnsavedChangesDialog } from '@/components/unsaved-changes-dialog'
 import { Input } from '@/components/ui/input'
+import { Checkbox } from '@/components/ui/checkbox'
 import { useI18n } from '@/i18n/i18n-context'
 import {
   promptCompilerMissing,
@@ -617,7 +618,7 @@ export function ComposerView({
 
   if (loadError) {
     return (
-      <div className="flex h-[calc(100vh-3.5rem)] items-center justify-center p-8 text-center text-sm text-destructive">
+      <div className="flex h-full items-center justify-center p-8 text-center text-sm text-destructive">
         {loadError}
       </div>
     )
@@ -625,15 +626,15 @@ export function ComposerView({
 
   if (!config) {
     return (
-      <div className="flex h-[calc(100vh-3.5rem)] items-center justify-center text-muted-foreground">
+      <div className="flex h-full items-center justify-center text-muted-foreground">
         {t('app.loading')}
       </div>
     )
   }
 
   return (
-    <div className="flex h-[calc(100vh-3.5rem)] flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b border-border/60 px-3 py-2">
+    <div className="flex h-full flex-col">
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border/60 bg-card/40 px-3">
         <span className="truncate text-sm font-medium">{config.title}</span>
         {dirty ? (
           <span className="text-xs text-amber-600 dark:text-amber-400">
@@ -693,7 +694,7 @@ export function ComposerView({
       ) : null}
 
       <div className="flex min-h-0 flex-1">
-        <aside className="flex min-h-0 w-56 shrink-0 flex-col border-r border-border/60">
+        <aside className="flex min-h-0 w-56 shrink-0 flex-col border-r border-border/60 bg-card/30">
           <p className="border-b border-border/40 px-3 py-2 text-xs font-medium text-muted-foreground">
             {t('composer.files')}
           </p>
@@ -887,15 +888,14 @@ export function ComposerView({
               />
             </label>
             <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={config.compile?.openAfterCompile !== false}
-                onChange={(e) =>
+                onCheckedChange={(checked) =>
                   setConfig({
                     ...config,
                     compile: {
                       ...config.compile,
-                      openAfterCompile: e.target.checked,
+                      openAfterCompile: checked === true,
                     },
                   })
                 }
@@ -905,10 +905,9 @@ export function ComposerView({
             {isWindows ? (
               <div className="grid gap-1">
                 <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={config.compile?.windowsViewerCompat === true}
-                    onChange={(e) => void handleWindowsViewerCompatChange(e.target.checked)}
+                    onCheckedChange={(checked) => void handleWindowsViewerCompatChange(checked === true)}
                   />
                   {t('composer.meta.windowsViewerCompat')}
                 </label>

@@ -163,14 +163,14 @@ export function SettingsView({
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-6 py-10">
+    <div className="mx-auto max-w-3xl px-6 py-10">
       <Button variant="ghost" className="mb-6 -ml-2" onClick={onBack}>
         ← {t('common.back')}
       </Button>
       <h1 className="mb-8 text-2xl font-semibold">{t('settings.title')}</h1>
 
-      <section className="mb-10 space-y-3">
-        <h2 className="text-sm font-medium text-muted-foreground">{t('settings.theme')}</h2>
+      <section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
+        <h2 className="text-sm font-semibold text-foreground">{t('settings.theme')}</h2>
         <div className="flex flex-wrap gap-2">
           {themeOptions.map(({ value, icon: Icon }) => (
             <Button
@@ -192,8 +192,8 @@ export function SettingsView({
         </div>
       </section>
 
-      <section className="mb-10 space-y-3">
-        <h2 className="text-sm font-medium text-muted-foreground">{t('settings.locale')}</h2>
+      <section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
+        <h2 className="text-sm font-semibold text-foreground">{t('settings.locale')}</h2>
         <div className="flex flex-wrap gap-2">
           {(
             [
@@ -215,8 +215,8 @@ export function SettingsView({
         </div>
       </section>
 
-      <section className="mb-10 space-y-3">
-        <h2 className="text-sm font-medium text-muted-foreground">
+      <section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
+        <h2 className="text-sm font-semibold text-foreground">
           {t('settings.readerEncoding')}
         </h2>
         <p className="text-xs text-muted-foreground">{t('settings.readerEncodingHint')}</p>
@@ -243,8 +243,8 @@ export function SettingsView({
         </div>
       </section>
 
-      <section className="mb-10 space-y-3">
-        <h2 className="text-sm font-medium text-muted-foreground">{t('settings.recentMax')}</h2>
+      <section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
+        <h2 className="text-sm font-semibold text-foreground">{t('settings.recentMax')}</h2>
         <p className="text-xs text-muted-foreground">{t('settings.recentMaxHint')}</p>
         <label className="grid max-w-xs gap-1 text-sm">
           {t('settings.recentMaxLabel')}
@@ -262,8 +262,8 @@ export function SettingsView({
         </p>
       </section>
 
-      <section className="mb-10 space-y-3">
-        <h2 className="text-sm font-medium text-muted-foreground">{t('settings.compiler')}</h2>
+      <section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
+        <h2 className="text-sm font-semibold text-foreground">{t('settings.compiler')}</h2>
         <p className="text-xs text-muted-foreground">{t('settings.compiler.hint')}</p>
         {compilerStatus ? (
           <p
@@ -333,8 +333,8 @@ export function SettingsView({
         </div>
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-sm font-medium text-muted-foreground">
+      <section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
+        <h2 className="text-sm font-semibold text-foreground">
           {t('settings.compileTemp')}
         </h2>
         <p className="text-xs text-muted-foreground">{t('settings.compileTemp.hint')}</p>
@@ -381,8 +381,8 @@ export function SettingsView({
         </div>
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-sm font-medium text-muted-foreground">{t('settings.update')}</h2>
+      <section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
+        <h2 className="text-sm font-semibold text-foreground">{t('settings.update')}</h2>
         <p className="text-xs text-muted-foreground">{t('settings.update.hint')}</p>
         <p className="text-sm">{updateStatusText()}</p>
         <div className="flex flex-wrap gap-2">
@@ -413,3 +413,4 @@ export function SettingsView({
     </div>
   )
 }
+

@@ -6,6 +6,8 @@ export interface PersistedState extends AppSettings {
   workspace: WorkspaceSession | null
   /** 按 CHM 文件记忆的正文编码（键为小写绝对路径） */
   readerEncodingByFile: Record<string, string>
+  /** 按 CHM 文件记忆的「反色阅读」开关（键为小写绝对路径，仅记录开启过的文件） */
+  readerInvertByFile: Record<string, boolean>
 }
 
 export const storeDefaults: PersistedState = {
@@ -13,6 +15,7 @@ export const storeDefaults: PersistedState = {
   locale: 'system',
   readerEncoding: 'auto',
   readerEncodingByFile: {},
+  readerInvertByFile: {},
   /** 空字符串表示自动检测（Unix 优先内置 chmcmd） */
   chmCompilerPath: '',
   /** 编译中转根目录（空为系统默认）；须为纯 ASCII 路径 */

@@ -7,10 +7,22 @@ import type {
   ChmOpenPhase,
   ChmSearchProgress,
   ElectronApi,
+  WindowState,
 } from '../src/shared/electron'
 
 const electronApi: ElectronApi = {
   getAppMetadata: () => ipcRenderer.invoke('app:get-metadata'),
+  getWindowState: () => ipcRenderer.invoke('window:get-state'),
+  minimizeWindow: () => ipcRenderer.invoke('window:minimize'),
+  toggleMaximizeWindow: () => ipcRenderer.invoke('window:toggle-maximize'),
+  closeWindow: () => ipcRenderer.invoke('window:close'),
+  onWindowStateChange: (handler) => {
+    const listener = (_event: unknown, state: WindowState) => handler(state)
+    ipcRenderer.on('window:state-changed', listener)
+    return () => {
+      ipcRenderer.removeListener('window:state-changed', listener)
+    }
+  },
   getPathsForFileList: (files: File[]) =>
     Promise.resolve(files.map((file) => webUtils.getPathForFile(file))),
   getSettings: () => ipcRenderer.invoke('settings:get'),
@@ -39,6 +51,9 @@ const electronApi: ElectronApi = {
     ipcRenderer.invoke('chm:get-session-encoding', sessionId),
   setChmSessionEncoding: (sessionId, encoding) =>
     ipcRenderer.invoke('chm:set-session-encoding', { sessionId, encoding }),
+  getChmSessionInvert: (sessionId) => ipcRenderer.invoke('chm:get-session-invert', sessionId),
+  setChmSessionInvert: (sessionId, enabled) =>
+    ipcRenderer.invoke('chm:set-session-invert', { sessionId, enabled }),
   onChmOpenProgress: (handler) => {
     const listener = (_e: unknown, phase: ChmOpenPhase, filePath: string) =>
       handler(phase, filePath)
