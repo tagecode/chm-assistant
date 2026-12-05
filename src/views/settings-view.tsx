@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { MonitorCog, MoonStar, SunMedium, Trees } from 'lucide-react'
+import { MonitorCog, MoonStar, Search, SunMedium, Trees } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -70,6 +70,7 @@ export function SettingsView({
   const [updateStatus, setUpdateStatus] = useState<AppUpdateStatus | null>(null)
   const [compileTempError, setCompileTempError] = useState<MessageKey | null>(null)
   const [recentMaxDraft, setRecentMaxDraft] = useState(String(recentMaxCount))
+  const [filterText, setFilterText] = useState('')
 
   const refreshCompilerStatus = useCallback(async () => {
     const api = window.electronAPI
@@ -172,14 +173,78 @@ export function SettingsView({
     }
   }
 
+  const filter = filterText.trim().toLowerCase()
+  const matchesFilter = (...terms: string[]) =>
+    !filter || terms.some((term) => term.toLowerCase().includes(filter))
+  const sectionShown = {
+    theme: matchesFilter(
+      t('settings.theme'),
+      t('settings.theme.system'),
+      t('settings.theme.light'),
+      t('settings.theme.dark'),
+      t('settings.theme.sepia'),
+    ),
+    readerPage: matchesFilter(
+      t('settings.readerPage'),
+      t('settings.readerPageHint'),
+      t('settings.readerPage.auto'),
+      t('settings.readerPage.light'),
+      t('settings.readerPage.invert'),
+    ),
+    locale: matchesFilter(
+      t('settings.locale'),
+      t('settings.locale.system'),
+      t('settings.locale.zhHans'),
+      t('settings.locale.zhHant'),
+      t('settings.locale.en'),
+    ),
+    encoding: matchesFilter(
+      t('settings.readerEncoding'),
+      t('settings.readerEncodingHint'),
+      t('settings.encoding.auto'),
+      t('settings.encoding.utf8'),
+      t('settings.encoding.gbk'),
+    ),
+    recent: matchesFilter(
+      t('settings.recentMax'),
+      t('settings.recentMaxHint'),
+      t('settings.recentMaxLabel'),
+    ),
+    compiler: matchesFilter(t('settings.compiler'), t('settings.compiler.hint')),
+    temp: matchesFilter(t('settings.compileTemp'), t('settings.compileTemp.hint')),
+    update: matchesFilter(t('settings.update')),
+  }
+  const anySectionShown = Object.values(sectionShown).some(Boolean)
+
   return (
     <div className="mx-auto max-w-3xl px-6 py-10">
       <Button variant="ghost" className="mb-6 -ml-2" onClick={onBack}>
         ← {t('common.back')}
       </Button>
-      <h1 className="mb-8 text-2xl font-semibold">{t('settings.title')}</h1>
+      <h1 className="mb-6 text-2xl font-semibold">{t('settings.title')}</h1>
 
-      <section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
+      <div className="relative mb-6">
+        <Search
+          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden
+        />
+        <Input
+          className="pl-9"
+          value={filterText}
+          onChange={(e) => setFilterText(e.target.value)}
+          placeholder={t('settings.searchPlaceholder')}
+          aria-label={t('settings.searchPlaceholder')}
+        />
+      </div>
+
+      {anySectionShown ? null : (
+        <p className="rounded-xl border border-dashed border-border/80 py-10 text-center text-sm text-muted-foreground">
+          {t('settings.searchEmpty')}
+        </p>
+      )}
+
+      {sectionShown.theme && (
+<section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
         <h2 className="text-sm font-semibold text-foreground">{t('settings.theme')}</h2>
         <div className="flex flex-wrap gap-2">
           {themeOptions.map(({ value, icon: Icon }) => (
@@ -201,8 +266,10 @@ export function SettingsView({
           ))}
         </div>
       </section>
+)}
 
-      <section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
+      {sectionShown.readerPage && (
+<section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
         <h2 className="text-sm font-semibold text-foreground">{t('settings.readerPage')}</h2>
         <p className="text-xs text-muted-foreground">{t('settings.readerPageHint')}</p>
         <div className="flex flex-wrap gap-2">
@@ -224,8 +291,10 @@ export function SettingsView({
           ))}
         </div>
       </section>
+)}
 
-      <section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
+      {sectionShown.locale && (
+<section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
         <h2 className="text-sm font-semibold text-foreground">{t('settings.locale')}</h2>
         <div className="flex flex-wrap gap-2">
           {(
@@ -247,8 +316,10 @@ export function SettingsView({
           ))}
         </div>
       </section>
+)}
 
-      <section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
+      {sectionShown.encoding && (
+<section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
         <h2 className="text-sm font-semibold text-foreground">
           {t('settings.readerEncoding')}
         </h2>
@@ -275,8 +346,10 @@ export function SettingsView({
           ))}
         </div>
       </section>
+)}
 
-      <section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
+      {sectionShown.recent && (
+<section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
         <h2 className="text-sm font-semibold text-foreground">{t('settings.recentMax')}</h2>
         <p className="text-xs text-muted-foreground">{t('settings.recentMaxHint')}</p>
         <label className="grid max-w-xs gap-1 text-sm">
@@ -294,8 +367,10 @@ export function SettingsView({
           {t('settings.recentMaxRange')}
         </p>
       </section>
+)}
 
-      <section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
+      {sectionShown.compiler && (
+<section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
         <h2 className="text-sm font-semibold text-foreground">{t('settings.compiler')}</h2>
         <p className="text-xs text-muted-foreground">{t('settings.compiler.hint')}</p>
         {compilerStatus ? (
@@ -365,8 +440,10 @@ export function SettingsView({
           ))}
         </div>
       </section>
+)}
 
-      <section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
+      {sectionShown.temp && (
+<section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
         <h2 className="text-sm font-semibold text-foreground">
           {t('settings.compileTemp')}
         </h2>
@@ -413,8 +490,10 @@ export function SettingsView({
           </Button>
         </div>
       </section>
+)}
 
-      <section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
+      {sectionShown.update && (
+<section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
         <h2 className="text-sm font-semibold text-foreground">{t('settings.update')}</h2>
         <p className="text-xs text-muted-foreground">{t('settings.update.hint')}</p>
         <p className="text-sm">{updateStatusText()}</p>
@@ -443,6 +522,7 @@ export function SettingsView({
           ) : null}
         </div>
       </section>
+)}
     </div>
   )
 }

@@ -21,6 +21,18 @@ mark.chm-assistant-find-active {
   padding: 0;
   outline: 1px solid rgba(230, 134, 0, 0.9);
 }
+/* 反色阅读：整页反色，图片/视频/画布再反一次，保留原始色彩 */
+html.chm-assistant-invert {
+  background: #fff;
+  filter: invert(1) hue-rotate(180deg);
+}
+html.chm-assistant-invert img,
+html.chm-assistant-invert video,
+html.chm-assistant-invert canvas,
+html.chm-assistant-invert svg,
+html.chm-assistant-invert iframe {
+  filter: invert(1) hue-rotate(180deg);
+}
 </style>`
 
 export const CHM_FIND_BRIDGE_SCRIPT = `<script id="chm-assistant-find-bridge">(function () {
@@ -47,7 +59,30 @@ export const CHM_FIND_BRIDGE_SCRIPT = `<script id="chm-assistant-find-bridge">(f
     if (key === 'Escape' || key === 'Esc') notifyFindHotkey('close')
   }, true)
 
-  var state = { query: '', index: -1, matches: [] }
+  var state = { query: '', index: -1, matches: [], flags: '00' }
+
+  function setInvert(enabled) {
+    var root = document.documentElement
+    if (!root) return
+    if (enabled) root.classList.add('chm-assistant-invert')
+    else root.classList.remove('chm-assistant-invert')
+  }
+
+  function optionsFrom(data) {
+    var o = (data && data.options) || {}
+    return {
+      caseSensitive: o.caseSensitive === true,
+      wholeWord: o.wholeWord === true,
+    }
+  }
+
+  function flagsOf(options) {
+    return (options.caseSensitive ? '1' : '0') + (options.wholeWord ? '1' : '0')
+  }
+
+  function isWordChar(ch) {
+    return /[A-Za-z0-9_]/.test(ch)
+  }
 
   function supportsHighlightApi() {
     return typeof CSS !== 'undefined' && CSS.highlights && typeof Highlight !== 'undefined'
@@ -72,9 +107,10 @@ export const CHM_FIND_BRIDGE_SCRIPT = `<script id="chm-assistant-find-bridge">(f
     unwrapMarks()
   }
 
-  function collectMatches(query) {
+  function collectMatches(query, options) {
     var matches = []
-    var needle = query.toLowerCase()
+    var opts = options || { caseSensitive: false, wholeWord: false }
+    var needle = opts.caseSensitive ? query : query.toLowerCase()
     if (!needle || !document.body) return matches
     var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
       acceptNode: function (node) {
@@ -94,11 +130,23 @@ export const CHM_FIND_BRIDGE_SCRIPT = `<script id="chm-assistant-find-bridge">(f
     var node
     while ((node = walker.nextNode())) {
       var text = node.textContent || ''
-      var lower = text.toLowerCase()
+      var hay = opts.caseSensitive ? text : text.toLowerCase()
       var idx = 0
-      while ((idx = lower.indexOf(needle, idx)) !== -1) {
+      while ((idx = hay.indexOf(needle, idx)) !== -1) {
+        var end = idx + needle.length
+        if (opts.wholeWord) {
+          var before = idx > 0 ? text.charAt(idx - 1) : ''
+          var after = end < text.length ? text.charAt(end) : ''
+          if (
+            (before && isWordChar(before)) ||
+            (after && isWordChar(after))
+          ) {
+            idx += needle.length
+            continue
+          }
+        }
         matches.push({ node: node, start: idx })
-        idx += needle.length
+        idx = end
       }
     }
     return matches
@@ -161,8 +209,13 @@ export const CHM_FIND_BRIDGE_SCRIPT = `<script id="chm-assistant-find-bridge">(f
   window.addEventListener('message', function (e) {
     if (!e.data) return
 
+    if (e.data.channel === 'chm-assistant-set-invert') {
+      setInvert(e.data.enabled === true)
+      return
+    }
+
     if (e.data.channel === 'chm-assistant-find-clear') {
-      state = { query: '', index: -1, matches: [] }
+      state = { query: '', index: -1, matches: [], flags: '00' }
       clearHighlights()
       var sel = window.getSelection()
       if (sel) sel.removeAllRanges()
@@ -172,12 +225,14 @@ export const CHM_FIND_BRIDGE_SCRIPT = `<script id="chm-assistant-find-bridge">(f
     if (e.data.channel === 'chm-assistant-find-preview') {
       var previewQuery = String(e.data.query || '').trim()
       if (!previewQuery) {
-        state = { query: '', index: -1, matches: [] }
+        state = { query: '', index: -1, matches: [], flags: '00' }
         clearHighlights()
         return
       }
+      var previewOptions = optionsFrom(e.data)
       state.query = previewQuery
-      state.matches = collectMatches(previewQuery)
+      state.flags = flagsOf(previewOptions)
+      state.matches = collectMatches(previewQuery, previewOptions)
       state.index = state.matches.length ? 0 : -1
       if (state.index >= 0) {
         applyHighlights(previewQuery, state.index)
@@ -192,7 +247,7 @@ export const CHM_FIND_BRIDGE_SCRIPT = `<script id="chm-assistant-find-bridge">(f
 
     var q = String(e.data.query || '').trim()
     if (!q) {
-      state = { query: '', index: -1, matches: [] }
+      state = { query: '', index: -1, matches: [], flags: '00' }
       clearHighlights()
       reply(e.source, {
         channel: 'chm-assistant-find-result',
@@ -203,9 +258,12 @@ export const CHM_FIND_BRIDGE_SCRIPT = `<script id="chm-assistant-find-bridge">(f
     }
 
     var forward = e.data.forward !== false
-    if (state.query !== q) {
+    var options = optionsFrom(e.data)
+    var flags = flagsOf(options)
+    if (state.query !== q || state.flags !== flags) {
       state.query = q
-      state.matches = collectMatches(q)
+      state.flags = flags
+      state.matches = collectMatches(q, options)
       state.index = forward ? -1 : 0
     }
 

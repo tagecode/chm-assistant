@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { ChevronLeft, ChevronRight, Contrast, Copy, Minus, Plus, Search, X } from 'lucide-react'
+import {
+  CaseSensitive,
+  ChevronLeft,
+  ChevronRight,
+  Contrast,
+  Copy,
+  Minus,
+  Plus,
+  Search,
+  WholeWord,
+  X,
+} from 'lucide-react'
 
 import { useAppDialog } from '@/components/app-dialog'
 import { Button } from '@/components/ui/button'
@@ -28,6 +39,7 @@ import { findTocBreadcrumb } from '@/lib/toc-utils'
 import { cn } from '@/lib/utils'
 import type { ChmSearchHit, ChmTocItem, ReaderSidePanel, ReaderWidthMode } from '@/shared/electron'
 import { FIND_HOTKEY_CHANNEL, type FindHotkeyMessage } from '@/shared/find'
+import type { FindOptions } from '@/shared/find'
 import type { ReaderUiState, WorkspaceTab } from '@/types/workspace'
 
 // 书签功能尚未实现：不展示空壳入口，避免点进去只有占位文案。
@@ -199,6 +211,8 @@ function FindBar({
   runFind,
   onClose,
   findResult,
+  findOptions,
+  setFindOptions,
 }: {
   t: (k: MessageKey, vars?: Record<string, string | number>) => string
   findQuery: string
@@ -207,6 +221,8 @@ function FindBar({
   runFind: (forward: boolean) => void
   onClose: () => void
   findResult: { index: number; total: number } | null
+  findOptions: FindOptions
+  setFindOptions: (next: FindOptions) => void
 }) {
   return (
     <div className="flex items-center gap-2 border-b border-border/60 bg-muted/30 px-3 py-2">
@@ -221,14 +237,40 @@ function FindBar({
         }}
       />
       {findQuery.trim() ? (
-        findResult && findResult.total > 0 ? (
-          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-            {findResult.index + 1} / {findResult.total}
-          </span>
-        ) : findResult ? (
-          <span className="shrink-0 text-xs text-destructive">{t('reader.find.noMatch')}</span>
-        ) : null
+        <span role="status" aria-live="polite" className="shrink-0 text-xs">
+          {findResult && findResult.total > 0 ? (
+            <span className="tabular-nums text-muted-foreground">
+              {findResult.index + 1} / {findResult.total}
+            </span>
+          ) : findResult ? (
+            <span className="text-destructive">{t('reader.find.noMatch')}</span>
+          ) : null}
+        </span>
       ) : null}
+      <Button
+        type="button"
+        size="icon"
+        variant={findOptions.caseSensitive ? 'secondary' : 'ghost'}
+        className="size-8"
+        aria-pressed={findOptions.caseSensitive}
+        aria-label={t('reader.find.caseSensitive')}
+        title={t('reader.find.caseSensitive')}
+        onClick={() => setFindOptions({ ...findOptions, caseSensitive: !findOptions.caseSensitive })}
+      >
+        <CaseSensitive className="size-4" aria-hidden />
+      </Button>
+      <Button
+        type="button"
+        size="icon"
+        variant={findOptions.wholeWord ? 'secondary' : 'ghost'}
+        className="size-8"
+        aria-pressed={findOptions.wholeWord}
+        aria-label={t('reader.find.wholeWord')}
+        title={t('reader.find.wholeWord')}
+        onClick={() => setFindOptions({ ...findOptions, wholeWord: !findOptions.wholeWord })}
+      >
+        <WholeWord className="size-4" aria-hidden />
+      </Button>
       <Button type="button" size="sm" variant="outline" onClick={() => runFind(false)}>
         {t('reader.findPrev')}
       </Button>
@@ -277,7 +319,7 @@ function SearchPanel({
       {searchBusy ? (
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground" role="status" aria-live="polite">
             {searchProgress && searchProgress.total > 0
               ? t('reader.search.progress', {
                   percent: Math.min(
@@ -332,7 +374,7 @@ function SearchPanel({
         <p className="text-xs text-muted-foreground">{t('reader.search.empty')}</p>
       ) : (
         <ul className="space-y-2">
-          <li className="text-xs text-muted-foreground">
+          <li className="text-xs text-muted-foreground" role="status" aria-live="polite">
             {t('reader.search.total', { count: searchHits.length })}
           </li>
           {searchHits.map((hit) => (
@@ -448,6 +490,10 @@ export function ReaderView({
 
   const [findOpen, setFindOpen] = useState(false)
   const [findQuery, setFindQuery] = useState('')
+  const [findOptions, setFindOptions] = useState<FindOptions>({
+    caseSensitive: false,
+    wholeWord: false,
+  })
   const [findResult, setFindResult] = useState<{ index: number; total: number } | null>(null)
   const findInputRef = useRef<HTMLInputElement>(null)
 
@@ -675,12 +721,23 @@ export function ReaderView({
   }, [])
 
   const runFind = useCallback(
-    (forward: boolean) => {
+    (forward: boolean, options: FindOptions = findOptions) => {
       const q = findQuery.trim()
       if (!q) return
-      findInChmIframe(iframeRef.current, q, forward)
+      findInChmIframe(iframeRef.current, q, forward, options)
     },
-    [findQuery],
+    [findQuery, findOptions],
+  )
+
+  const changeFindOptions = useCallback(
+    (next: FindOptions) => {
+      setFindOptions(next)
+      setFindResult(null)
+      if (findQuery.trim()) {
+        window.setTimeout(() => runFind(true, next), 0)
+      }
+    },
+    [findQuery, runFind],
   )
 
   const toggleFindBar = useCallback(() => {
@@ -732,10 +789,24 @@ export function ReaderView({
         clearFindInChmIframe(iframeRef.current)
         return
       }
-      previewFindInChmIframe(iframeRef.current, q)
+      previewFindInChmIframe(iframeRef.current, q, findOptions)
     }, 180)
     return () => window.clearTimeout(timer)
-  }, [findQuery, findOpen])
+  }, [findQuery, findOpen, findOptions])
+
+  // 反色由注入脚本在页面内部实现（整页反色 + 图片再反一次），避免图片颜色失真。
+  useEffect(() => {
+    const frame = iframeRef.current
+    if (!frame) return
+    const send = () =>
+      frame.contentWindow?.postMessage(
+        { channel: 'chm-assistant-set-invert', enabled: invert },
+        '*',
+      )
+    send()
+    frame.addEventListener('load', send)
+    return () => frame.removeEventListener('load', send)
+  }, [invert, frameSrc])
 
   useEffect(() => {
     if (!findOpen) {
@@ -746,7 +817,7 @@ export function ReaderView({
 
   useEffect(() => {
     setFindResult(null)
-  }, [findQuery])
+  }, [findQuery, findOptions])
 
   // 注入脚本回传命中总数/当前序号，用于查找栏的 n / m 反馈。
   useEffect(() => {
@@ -1036,6 +1107,8 @@ export function ReaderView({
           runFind={runFind}
           onClose={() => setFindOpen(false)}
           findResult={findResult}
+          findOptions={findOptions}
+          setFindOptions={changeFindOptions}
         />
       ) : null}
 
@@ -1115,8 +1188,7 @@ export function ReaderView({
                 className={cn(
                   'min-h-0 flex-1 w-full border-0 bg-background transition-opacity duration-200',
                   pageLoading ? 'opacity-0' : 'opacity-100',
-                  invert && 'chm-invert-content',
-                )}
+                  )}
                 src={frameSrc}
                 sandbox="allow-scripts allow-same-origin allow-popups"
               />

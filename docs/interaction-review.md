@@ -184,23 +184,26 @@
 | 阅读器页面外观 | 设置新增「阅读器页面外观」（跟随应用 / 浅色 / 反色，持久化 `readerPageTheme`）；未按文件记忆时作为新打开 CHM 的反色默认值，单篇文档的工具栏开关仍可覆盖 | 设置 / 阅读器 |
 | 动效可访问性 | 全局 `prefers-reduced-motion` 规则关闭位移动画与长过渡；加载蒙层补 `role="dialog"` 与 `aria-label` | 全局 |
 | 创作页空态 | 未选页面时给出图标、说明与右键建页提示，不再只有一行灰字 | 创作页 |
+| 查找选项 | 查找栏新增「区分大小写」「全词匹配」，注入脚本按选项重算命中（CJK 视为边界），切换即重跑并回传 `n / m` | 阅读器查找 |
+| 设置页搜索 | 设置页顶部搜索框按分区标题/说明/选项过滤 8 个分区，无匹配给出空态 | 设置 |
+| 反色保留图片 | 反色改由 CHM 页面内完成：根元素 `invert(1) hue-rotate(180deg)`，`img/video/canvas/svg/iframe` 再应用同一滤镜还原原色 | 阅读器「反色阅读」 |
+| 播报区域 | 查找命中、搜索进度与结果数补充 `role="status" aria-live="polite"` | 阅读器 |
 
 ### 验证
 
-- `npx tsc -b`、`pnpm run lint` 0 错误；`test:unit` 84 通过、`test:integration` 8 通过、`test:e2e` 7 通过；`pnpm run build` 成功。
+- `npx tsc -b`、`pnpm run lint` 0 错误；`test:unit` 88 通过、`test:integration` 8 通过、`test:e2e` 8 通过；`pnpm run build` 成功。
 - P2 真实 Electron 冒烟：最近记录行出现「复制路径 / 在文件管理器中显示 / 从最近记录中移除」，移除后记录与 store 同步清空并显示空态；设置页「阅读器页面外观」可见，选「反色」后 `readerPageTheme` 持久化，新开 CHM 会话的 `getChmSessionInvert` 返回 `true`。
 - 第三批真实 Electron 冒烟：标签右键菜单 6 项、`Cmd+Shift+T` 重开关闭的标签、长文档下编辑区滚动后预览跟随（79 个 `data-line` 块，预览 `scrollY` 305）。
 - 阅读位置端到端：临时编译 121 节长 CHM（`/tmp/chm-long-project/dist/长文档验收.chm`），种子会话 `scrollRatio: 0.5` 后重启恢复至 `scrollY 7479 / max 14958 = 0.500`；滚动到 90% 后写回会话 `scrollRatio: 0.9`。
 - 第二批真实 Electron 冒烟：窗口标题随标签变化（`document.title` 保持 `CHM Assistant`，`BrowserWindow.setTitle` 已生效）、`Cmd+/` 快捷键对话框、文件树「筛选文件」空态。
 - 真实 Electron（开发版与生产包各跑一遍）脚本化验证：会话恢复 → 编辑产生 dirty 点 → `Cmd+K` 开面板并「保存」出现 toast、dirty 清除 → 关窗出现退出确认 → 取消后窗口仍在 → 不保存后窗口关闭。
+- 查找与设置冒烟：临时编译 `# Alpha / Alpha beta alpha BETA alphabet.` 的 CHM，查找「alpha」依次得到 4（默认）、3（全词）、1（区分大小写+全词）；点击「反色」后页面根元素带 `chm-assistant-invert` 且 `filter: invert(1) hue-rotate(180deg)`；设置页搜索「更新」仅剩「软件更新」分区、填入不存在关键词显示空态。
 - 进程间细节：修复了「在编辑器中聚焦并产生 dirty 后打开任意 Radix 对话框导致 React 无限更新」的回归——根因是 ComposerView 的句柄注册 effect 依赖了每次渲染都变化的 `handleCompile`/`saveCurrent`，注册/注销反复触发父组件 dirty 集合更新；已改为 ref 转发最新实现、注册仅依赖 `tab.id`，dirty 通过独立回调上报。
 
 ### 尚未落地（建议下一轮）
 
-- 查找面板大小写/全词选项。
-- 设置页搜索（设置项已增至 8 组）。
-- 深色 CHM 页面的精细配色（当前「反色」用 `invert(1) hue-rotate(180deg)` 滤镜，图片颜色会一并反转；如需保留图片原色需按元素拆分样式）。
-- a11y 全量走查剩余项（部分列表/对话框的焦点返回、搜索结果播报）。
+- 深色 CHM 页面的精细配色：反色滤镜保留图片原色后，仍有少量「已深色背景图片再次反色」的边界情况，如需完全精确需按元素逐个判断。
+- a11y 全量走查剩余项（列表/对话框的焦点返回、错误提示与状态的双通道播报、外部页面 iframe 的标签语义）。
 
 ## 六、附：本次评审中的「小事实」
 

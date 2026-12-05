@@ -146,10 +146,6 @@ body {
  * 反色阅读：只反转显示，不改页面与文件。
  * hue-rotate 把反色后的色相转回去，避免图片与链接变成负片。
  */
-.chm-invert-content {
-  filter: invert(1) hue-rotate(180deg);
-}
-
 /* 统一滚动条：细、圆角、跟随主题 */
 * {
   scrollbar-width: thin;

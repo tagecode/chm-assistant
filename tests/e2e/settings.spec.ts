@@ -32,4 +32,17 @@ test.describe('设置', () => {
     await page.getByRole('button', { name: '返回' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'CHM 助手' })).toBeVisible()
   })
+
+  test('设置页搜索可以过滤分区', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: '设置' }).click()
+    const search = page.getByRole('textbox', { name: '搜索设置项…' })
+
+    await search.fill('更新')
+    await expect(page.getByRole('heading', { name: '软件更新' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '界面语言' })).toHaveCount(0)
+
+    await search.fill('不存在的设置')
+    await expect(page.getByText('没有匹配的设置项，试试更短的关键词。')).toBeVisible()
+  })
 })

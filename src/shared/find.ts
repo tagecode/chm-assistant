@@ -14,3 +14,15 @@ export interface FindHotkeyMessage {
   channel: typeof FIND_HOTKEY_CHANNEL
   kind: FindHotkeyKind
 }
+
+/** 页内查找选项：区分大小写 / 全词匹配（由查找栏传入注入脚本）。 */
+export interface FindOptions {
+  caseSensitive: boolean
+  wholeWord: boolean
+}
+
+/** 把选项压成可比较的键，供注入脚本判断是否需要重算命中。 */
+export function findOptionsKey(options: FindOptions | undefined): string {
+  if (!options) return '00'
+  return `${options.caseSensitive ? '1' : '0'}${options.wholeWord ? '1' : '0'}`
+}
