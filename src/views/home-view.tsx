@@ -65,23 +65,46 @@ export function HomeView({
       const api = window.electronAPI
       if (!api) return
       const paths = await api.getPathsForFileList([...e.dataTransfer.files])
+      if (paths.length === 0) return
       const chm = paths.find((p) => p.toLowerCase().endsWith('.chm'))
       if (chm) {
         await onOpenChmByPath(chm)
+        return
       }
+      for (const path of paths) {
+        const project = await api.loadProject(path)
+        if (!project.ok) continue
+        await api.addRecent({ type: 'project', path })
+        onRefreshRecent()
+        onOpenProjectTab({
+          id: crypto.randomUUID(),
+          kind: 'project',
+          title: project.config.title || (path.split(/[/\\]/).pop() ?? 'Project'),
+          path,
+        })
+        return
+      }
+      showToast({ message: t('home.dropUnsupported'), variant: 'error' })
     },
-    [onOpenChmByPath],
+    [onOpenChmByPath, onOpenProjectTab, onRefreshRecent, showToast, t],
   )
 
-  const startNewProject = useCallback(async () => {
+  const startNewProject = useCallback(() => {
+    if (!window.electronAPI) return
+    setPickedDir(null)
+    setProjectTitle('')
+    setCreateError(null)
+    setProjectOpen(true)
+  }, [])
+
+  const chooseProjectLocation = useCallback(async () => {
     const api = window.electronAPI
     if (!api) return
     const dir = await api.openProjectDialog()
     if (!dir) return
     setPickedDir(dir)
-    setProjectTitle(dir.split(/[/\\]/).pop() ?? 'Project')
     setCreateError(null)
-    setProjectOpen(true)
+    setProjectTitle((current) => current.trim() || (dir.split(/[/\\]/).pop() ?? 'Project'))
   }, [])
 
   useEffect(() => {
@@ -92,8 +115,9 @@ export function HomeView({
 
   const confirmCreateProject = useCallback(async () => {
     const api = window.electronAPI
-    if (!api || !pickedDir) return
-    const title = projectTitle.trim() || 'Untitled'
+    if (!api) return
+    const title = projectTitle.trim()
+    if (!title || !pickedDir) return
     const result = await api.createProjectInDirectory(pickedDir, title)
     if (!result.ok) {
       setCreateError(t('project.errorExists'))
@@ -349,26 +373,53 @@ export function HomeView({
             <DialogTitle>{t('project.dialogTitle')}</DialogTitle>
             <DialogDescription>{t('project.dialogHint')}</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-2">
-            <label className="text-sm font-medium" htmlFor="proj-title">
-              {t('project.titleLabel')}
-            </label>
-            <Input
-              id="proj-title"
-              value={projectTitle}
-              onChange={(e) => setProjectTitle(e.target.value)}
-              placeholder={t('project.titlePlaceholder')}
-            />
-            {pickedDir ? (
-              <p className="break-all text-xs text-muted-foreground">{pickedDir}</p>
-            ) : null}
+          <div className="grid gap-3">
+            <div className="grid gap-2">
+              <label className="text-sm font-medium" htmlFor="proj-title">
+                {t('project.titleLabel')}
+              </label>
+              <Input
+                id="proj-title"
+                autoFocus
+                value={projectTitle}
+                onChange={(e) => setProjectTitle(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') void confirmCreateProject()
+                }}
+                placeholder={t('project.titlePlaceholder')}
+              />
+            </div>
+            <div className="grid gap-2">
+              <span className="text-sm font-medium">{t('project.locationLabel')}</span>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void chooseProjectLocation()}
+                >
+                  {t('project.chooseLocation')}
+                </Button>
+                <span
+                  className="min-w-0 flex-1 truncate text-xs text-muted-foreground"
+                  title={pickedDir ?? undefined}
+                >
+                  {pickedDir ?? '—'}
+                </span>
+              </div>
+            </div>
             {createError ? <p className="text-sm text-destructive">{createError}</p> : null}
           </div>
           <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setProjectOpen(false)}>
               {t('project.cancel')}
             </Button>
-            <Button onClick={() => void confirmCreateProject()}>{t('project.create')}</Button>
+            <Button
+              disabled={!projectTitle.trim() || !pickedDir}
+              onClick={() => void confirmCreateProject()}
+            >
+              {t('project.create')}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

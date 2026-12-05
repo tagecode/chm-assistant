@@ -9,7 +9,7 @@ test.describe('首页', () => {
     await expect(page.getByText('打开 CHM 文件').first()).toBeVisible()
     await expect(page.getByRole('button', { name: '新建项目' })).toBeVisible()
     await expect(page.getByRole('button', { name: '打开项目' })).toBeVisible()
-    await expect(page.getByText('或将 .chm 文件拖放到此窗口')).toBeVisible()
+    await expect(page.getByText('或将 .chm 文件、创作项目目录拖放到此窗口')).toBeVisible()
     await expect(page.getByText('暂无记录')).toBeVisible()
     await expect(
       page.getByText('打开一个 CHM 或创作项目后，这里会显示最近记录。'),

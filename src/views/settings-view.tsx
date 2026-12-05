@@ -38,6 +38,27 @@ interface SettingsViewProps {
   onBack: () => void
 }
 
+type SettingsSection =
+  | 'theme'
+  | 'readerPage'
+  | 'locale'
+  | 'encoding'
+  | 'recent'
+  | 'compiler'
+  | 'temp'
+  | 'update'
+
+const SETTINGS_SECTIONS: Array<{ id: SettingsSection; labelKey: MessageKey }> = [
+  { id: 'theme', labelKey: 'settings.theme' },
+  { id: 'readerPage', labelKey: 'settings.readerPage' },
+  { id: 'locale', labelKey: 'settings.locale' },
+  { id: 'encoding', labelKey: 'settings.readerEncoding' },
+  { id: 'recent', labelKey: 'settings.recentMax' },
+  { id: 'compiler', labelKey: 'settings.compiler' },
+  { id: 'temp', labelKey: 'settings.compileTemp' },
+  { id: 'update', labelKey: 'settings.update' },
+]
+
 const themeOptions: Array<{
   value: ThemeMode
   icon: typeof MonitorCog
@@ -71,6 +92,7 @@ export function SettingsView({
   const [compileTempError, setCompileTempError] = useState<MessageKey | null>(null)
   const [recentMaxDraft, setRecentMaxDraft] = useState(String(recentMaxCount))
   const [filterText, setFilterText] = useState('')
+  const [activeSection, setActiveSection] = useState<SettingsSection | null>(null)
 
   const refreshCompilerStatus = useCallback(async () => {
     const api = window.electronAPI
@@ -216,8 +238,59 @@ export function SettingsView({
   }
   const anySectionShown = Object.values(sectionShown).some(Boolean)
 
+  useEffect(() => {
+    const sections = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-settings-section]'),
+    )
+    if (sections.length === 0) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
+        const first = visible[0]
+        if (first) {
+          const id = first.target.getAttribute('id')?.replace('settings-', '')
+          if (id) setActiveSection(id as SettingsSection)
+        }
+      },
+      { rootMargin: '-10% 0px -65% 0px' },
+    )
+    setActiveSection(
+      (sections[0].getAttribute('id')?.replace('settings-', '') as SettingsSection) ?? null,
+    )
+    sections.forEach((section) => observer.observe(section))
+    return () => observer.disconnect()
+  }, [filterText])
+
+  const jumpToSection = (id: SettingsSection) => {
+    setActiveSection(id)
+    document.getElementById(`settings-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
   return (
-    <div className="mx-auto max-w-3xl px-6 py-10">
+    <div className="mx-auto flex max-w-5xl gap-10 px-6 py-10">
+      <nav
+        aria-label={t('settings.navAria')}
+        className="sticky top-10 hidden max-h-[calc(100vh-5rem)] shrink-0 flex-col gap-0.5 self-start overflow-y-auto lg:flex lg:w-40"
+      >
+        {SETTINGS_SECTIONS.filter(({ id }) => sectionShown[id]).map(({ id, labelKey }) => (
+          <Button
+            key={id}
+            variant="ghost"
+            size="sm"
+            aria-current={activeSection === id ? 'true' : undefined}
+            onClick={() => jumpToSection(id)}
+            className={cn(
+              'justify-start text-muted-foreground',
+              activeSection === id && 'bg-muted font-medium text-foreground',
+            )}
+          >
+            {t(labelKey)}
+          </Button>
+        ))}
+      </nav>
+      <div className="min-w-0 max-w-3xl flex-1">
       <Button variant="ghost" className="mb-6 -ml-2" onClick={onBack}>
         ← {t('common.back')}
       </Button>
@@ -244,7 +317,7 @@ export function SettingsView({
       )}
 
       {sectionShown.theme && (
-<section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
+<section id="settings-theme" data-settings-section className="mb-5 scroll-mt-8 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
         <h2 className="text-sm font-semibold text-foreground">{t('settings.theme')}</h2>
         <div className="flex flex-wrap gap-2">
           {themeOptions.map(({ value, icon: Icon }) => (
@@ -269,7 +342,7 @@ export function SettingsView({
 )}
 
       {sectionShown.readerPage && (
-<section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
+<section id="settings-readerPage" data-settings-section className="mb-5 scroll-mt-8 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
         <h2 className="text-sm font-semibold text-foreground">{t('settings.readerPage')}</h2>
         <p className="text-xs text-muted-foreground">{t('settings.readerPageHint')}</p>
         <div className="flex flex-wrap gap-2">
@@ -294,7 +367,7 @@ export function SettingsView({
 )}
 
       {sectionShown.locale && (
-<section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
+<section id="settings-locale" data-settings-section className="mb-5 scroll-mt-8 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
         <h2 className="text-sm font-semibold text-foreground">{t('settings.locale')}</h2>
         <div className="flex flex-wrap gap-2">
           {(
@@ -319,7 +392,7 @@ export function SettingsView({
 )}
 
       {sectionShown.encoding && (
-<section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
+<section id="settings-encoding" data-settings-section className="mb-5 scroll-mt-8 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
         <h2 className="text-sm font-semibold text-foreground">
           {t('settings.readerEncoding')}
         </h2>
@@ -349,7 +422,7 @@ export function SettingsView({
 )}
 
       {sectionShown.recent && (
-<section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
+<section id="settings-recent" data-settings-section className="mb-5 scroll-mt-8 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
         <h2 className="text-sm font-semibold text-foreground">{t('settings.recentMax')}</h2>
         <p className="text-xs text-muted-foreground">{t('settings.recentMaxHint')}</p>
         <label className="grid max-w-xs gap-1 text-sm">
@@ -370,7 +443,7 @@ export function SettingsView({
 )}
 
       {sectionShown.compiler && (
-<section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
+<section id="settings-compiler" data-settings-section className="mb-5 scroll-mt-8 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
         <h2 className="text-sm font-semibold text-foreground">{t('settings.compiler')}</h2>
         <p className="text-xs text-muted-foreground">{t('settings.compiler.hint')}</p>
         {compilerStatus ? (
@@ -443,7 +516,7 @@ export function SettingsView({
 )}
 
       {sectionShown.temp && (
-<section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
+<section id="settings-temp" data-settings-section className="mb-5 scroll-mt-8 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
         <h2 className="text-sm font-semibold text-foreground">
           {t('settings.compileTemp')}
         </h2>
@@ -495,7 +568,7 @@ export function SettingsView({
 )}
 
       {sectionShown.update && (
-<section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
+<section id="settings-update" data-settings-section className="mb-5 scroll-mt-8 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
         <h2 className="text-sm font-semibold text-foreground">{t('settings.update')}</h2>
         <p className="text-xs text-muted-foreground">{t('settings.update.hint')}</p>
         <p className="text-sm">{updateStatusText()}</p>
@@ -525,6 +598,7 @@ export function SettingsView({
         </div>
       </section>
 )}
+      </div>
     </div>
   )
 }

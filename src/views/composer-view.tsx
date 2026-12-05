@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Columns2,
+  Copy,
   FilePlus,
   FileText,
   Hammer,
@@ -170,6 +171,8 @@ export function ComposerView({
   const [saving, setSaving] = useState(false)
   const [compiling, setCompiling] = useState(false)
   const [compileLogs, setCompileLogs] = useState<CompileLogLine[]>([])
+  const compileErrorCount = compileLogs.filter((line) => line.level === 'error').length
+  const compileWarnCount = compileLogs.filter((line) => line.level === 'warn').length
   const [showCompile, setShowCompile] = useState(false)
   const [showPreview, setShowPreview] = useState(true)
   const [previewHtml, setPreviewHtml] = useState('')
@@ -367,6 +370,24 @@ export function ComposerView({
     },
     [selectMd],
   )
+
+  const copyCompileLogs = useCallback(async () => {
+    if (compileLogs.length === 0) return
+    const text = compileLogs
+      .map((line) => {
+        const location = line.sourcePath
+          ? `${line.sourcePath}${line.line != null ? `:${line.line}` : ''}`
+          : ''
+        return `[${line.level}]${location ? ` ${location}` : ''} ${line.message}`
+      })
+      .join('\n')
+    try {
+      await navigator.clipboard.writeText(text)
+      toast.showToast({ message: t('composer.logCopied'), variant: 'success' })
+    } catch {
+      toast.showToast({ message: t('composer.logCopyFailed'), variant: 'error' })
+    }
+  }, [compileLogs, t, toast])
 
   const handleImportResources = useCallback(async () => {
     const api = window.electronAPI
@@ -933,17 +954,44 @@ export function ComposerView({
             className="flex shrink-0 flex-col border-l border-border/60"
             style={{ width: logWidth }}
           >
-            <div className="flex items-center justify-between border-b border-border/40 px-3 py-2">
-              <span className="text-xs font-medium">{t('composer.compileLog')}</span>
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label={t('composer.compileLogClose')}
-                title={t('composer.compileLogClose')}
-                onClick={() => setShowCompile(false)}
-              >
-                ×
-              </Button>
+            <div className="flex items-center justify-between gap-2 border-b border-border/40 px-3 py-2">
+              <div className="flex min-w-0 items-baseline gap-2">
+                <span className="text-xs font-medium">{t('composer.compileLog')}</span>
+                {compileErrorCount + compileWarnCount > 0 ? (
+                  <span
+                    className={cn(
+                      'truncate text-[11px]',
+                      compileErrorCount > 0 ? 'text-destructive' : 'text-amber-600 dark:text-amber-400',
+                    )}
+                  >
+                    {t('composer.logCount', {
+                      errors: compileErrorCount,
+                      warnings: compileWarnCount,
+                    })}
+                  </span>
+                ) : null}
+              </div>
+              <div className="flex shrink-0 items-center">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t('composer.logCopy')}
+                  title={t('composer.logCopy')}
+                  disabled={compileLogs.length === 0}
+                  onClick={() => void copyCompileLogs()}
+                >
+                  <Copy className="size-3.5" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t('composer.compileLogClose')}
+                  title={t('composer.compileLogClose')}
+                  onClick={() => setShowCompile(false)}
+                >
+                  ×
+                </Button>
+              </div>
             </div>
             <ul className="flex-1 overflow-y-auto p-2 font-mono text-xs">
               {compileLogs.length === 0 ? (
@@ -994,86 +1042,113 @@ export function ComposerView({
         onSave={() => void completeLeavePrompt('save')}
       />
 
-      <Dialog open={metaOpen} onOpenChange={setMetaOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t('composer.metadata')}</DialogTitle>
-            <DialogDescription>{t('composer.metadataHint')}</DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-3">
-            <label className="grid gap-1 text-sm">
-              {t('project.titleLabel')}
-              <Input
-                value={config.title}
-                onChange={(e) => setConfig({ ...config, title: e.target.value })}
-              />
-            </label>
-            <label className="grid gap-1 text-sm">
-              {t('composer.meta.author')}
-              <Input
-                value={config.author ?? ''}
-                onChange={(e) => setConfig({ ...config, author: e.target.value })}
-              />
-            </label>
-            <label className="grid gap-1 text-sm">
-              {t('composer.meta.language')}
-              <Input
-                value={config.language}
-                onChange={(e) => setConfig({ ...config, language: e.target.value })}
-              />
-            </label>
-            <label className="grid gap-1 text-sm">
-              {t('composer.meta.defaultPage')}
-              <Input
-                value={config.defaultPage}
-                onChange={(e) => setConfig({ ...config, defaultPage: e.target.value })}
-              />
-            </label>
-            <label className="grid gap-1 text-sm">
-              {t('composer.meta.assetsDir')}
-              <Input
-                value={config.assetsDir ?? 'assets'}
-                onChange={(e) => setConfig({ ...config, assetsDir: e.target.value })}
-              />
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              <Checkbox
-                checked={config.compile?.openAfterCompile !== false}
-                onCheckedChange={(checked) =>
-                  setConfig({
-                    ...config,
-                    compile: {
-                      ...config.compile,
-                      openAfterCompile: checked === true,
-                    },
-                  })
-                }
-              />
-              {t('composer.meta.openAfterCompile')}
-            </label>
-            {isWindows ? (
-              <div className="grid gap-1">
+      {metaOpen ? (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <button
+            type="button"
+            className="absolute inset-0 bg-foreground/10 backdrop-blur-[1px]"
+            aria-label={t('common.close')}
+            onClick={() => setMetaOpen(false)}
+          />
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="project-meta-title"
+            className="relative flex h-full w-[22rem] flex-col border-l border-border/70 bg-card shadow-xl"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-border/60 px-4 py-3">
+              <div className="min-w-0">
+                <h2 id="project-meta-title" className="text-sm font-semibold text-foreground">
+                  {t('composer.metadata')}
+                </h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">{t('composer.metadataHint')}</p>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={t('common.close')}
+                onClick={() => setMetaOpen(false)}
+              >
+                ×
+              </Button>
+            </div>
+            <div className="flex-1 overflow-y-auto px-4 py-4">
+              <div className="grid gap-3">
+                <label className="grid gap-1 text-sm">
+                  {t('project.titleLabel')}
+                  <Input
+                    value={config.title}
+                    onChange={(e) => setConfig({ ...config, title: e.target.value })}
+                  />
+                </label>
+                <label className="grid gap-1 text-sm">
+                  {t('composer.meta.author')}
+                  <Input
+                    value={config.author ?? ''}
+                    onChange={(e) => setConfig({ ...config, author: e.target.value })}
+                  />
+                </label>
+                <label className="grid gap-1 text-sm">
+                  {t('composer.meta.language')}
+                  <Input
+                    value={config.language}
+                    onChange={(e) => setConfig({ ...config, language: e.target.value })}
+                  />
+                </label>
+                <label className="grid gap-1 text-sm">
+                  {t('composer.meta.defaultPage')}
+                  <Input
+                    value={config.defaultPage}
+                    onChange={(e) => setConfig({ ...config, defaultPage: e.target.value })}
+                  />
+                </label>
+                <label className="grid gap-1 text-sm">
+                  {t('composer.meta.assetsDir')}
+                  <Input
+                    value={config.assetsDir ?? 'assets'}
+                    onChange={(e) => setConfig({ ...config, assetsDir: e.target.value })}
+                  />
+                </label>
                 <label className="flex items-center gap-2 text-sm">
                   <Checkbox
-                    checked={config.compile?.windowsViewerCompat === true}
-                    onCheckedChange={(checked) => void handleWindowsViewerCompatChange(checked === true)}
+                    checked={config.compile?.openAfterCompile !== false}
+                    onCheckedChange={(checked) =>
+                      setConfig({
+                        ...config,
+                        compile: {
+                          ...config.compile,
+                          openAfterCompile: checked === true,
+                        },
+                      })
+                    }
                   />
-                  {t('composer.meta.windowsViewerCompat')}
+                  {t('composer.meta.openAfterCompile')}
                 </label>
-                <p className="text-xs text-muted-foreground">
-                  {t('composer.meta.windowsViewerCompatHint')}
-                </p>
+                {isWindows ? (
+                  <div className="grid gap-1">
+                    <label className="flex items-center gap-2 text-sm">
+                      <Checkbox
+                        checked={config.compile?.windowsViewerCompat === true}
+                        onCheckedChange={(checked) => void handleWindowsViewerCompatChange(checked === true)}
+                      />
+                      {t('composer.meta.windowsViewerCompat')}
+                    </label>
+                    <p className="text-xs text-muted-foreground">
+                      {t('composer.meta.windowsViewerCompatHint')}
+                    </p>
+                  </div>
+                ) : null}
               </div>
-            ) : null}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setMetaOpen(false)}>
-              {t('project.cancel')}
-            </Button>
-            <Button onClick={() => void handleSaveMeta()}>{t('composer.save')}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </div>
+            <div className="flex justify-end gap-2 border-t border-border/60 px-4 py-3">
+              <Button variant="outline" onClick={() => setMetaOpen(false)}>
+                {t('project.cancel')}
+              </Button>
+              <Button onClick={() => void handleSaveMeta()}>{t('composer.save')}</Button>
+            </div>
+          </aside>
+        </div>
+      ) : null}
 
       <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
         <DialogContent>

@@ -33,6 +33,23 @@ test.describe('设置', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'CHM 助手' })).toBeVisible()
   })
 
+  test('左侧分区导航可以跳转并高亮', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: '设置' }).click()
+    const nav = page.getByRole('navigation', { name: '设置分区' })
+    await expect(nav).toBeVisible()
+
+    await nav.getByRole('button', { name: '软件更新' }).click()
+    await expect(nav.getByRole('button', { name: '软件更新' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    )
+    await expect(page.locator('#settings-update')).toBeInViewport()
+
+    await nav.getByRole('button', { name: '应用外观' }).click()
+    await expect(page.locator('#settings-theme')).toBeInViewport()
+  })
+
   test('设置页搜索可以过滤分区', async ({ page }) => {
     await page.goto('/')
     await page.getByRole('button', { name: '设置' }).click()
