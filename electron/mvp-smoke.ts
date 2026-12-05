@@ -327,8 +327,15 @@ ${CHM_TOC_SYNC_SCRIPT}
     const metrics = (await child.executeJavaScript(
       `window.scrollTo(0, 900); ({ y: window.scrollY, h: window.innerHeight, sh: document.documentElement.scrollHeight })`,
     )) as { y: number; h: number; sh: number }
-    await delay(400)
-    const anchor = await win.webContents.executeJavaScript('window.__active')
+    // 不同平台的合成器调度不同，scroll 事件的 rAF 回调可能晚于固定延时；
+    // 轮询等待桥接层回报，避免用固定 400ms 造成偶发误报。
+    let anchor: string | null = null
+    for (let i = 0; i < 20; i++) {
+      await delay(120)
+      anchor = (await win.webContents.executeJavaScript('window.__active')) as string | null
+      if (anchor === 'b') break
+      await child.executeJavaScript('window.scrollTo(0, 900)')
+    }
     record({
       id: '5.5.toc-scroll-sync',
       title: '目录滚动同步桥（RD-06）：滚动后回报激活锚点',

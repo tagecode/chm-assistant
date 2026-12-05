@@ -16,7 +16,7 @@
 
 **CHM Assistant** (中文名：**CHM 助手**) combines CHM reading and Markdown authoring in one desktop app: open `.chm` files, maintain help projects in Markdown, compile with one click, and preview builds in the built-in reader.
 
-**v0.1.0** is the first public release with MVP scope: CHM reading, Markdown authoring, cross-platform compilation, and built-in preview. See [docs/feature.md](docs/feature.md) for the roadmap.
+The latest release is **v0.3.0**, focused on an interaction overhaul (command palette, full keyboard shortcuts, immersive reader, undoable deletes, warm brand). See [docs/feature.md](docs/feature.md) for scope and [CHANGELOG.md](CHANGELOG.md) for changes.
 
 ---
 
@@ -47,9 +47,17 @@ CHM parsing is based on [CHMLib](https://github.com/jedwing/CHMLib) (LGPL-2.1), 
 
 ## Install
 
-Download the installer for your platform from [GitHub Releases](https://github.com/tagecode/chm-assistant/releases).
+Download the latest release (currently **v0.3.0**) from [GitHub Releases](https://github.com/tagecode/chm-assistant/releases/latest):
 
-Asset naming: `CHM-Assistant-v{version}-{os}-{arch}.{ext}` (e.g. `CHM-Assistant-v0.1.0-win-x64.exe`).
+| Platform | Arch | Asset |
+| --- | --- | --- |
+| macOS | Apple Silicon | `CHM-Assistant-v0.3.0-mac-arm64.dmg` (or `.zip`) |
+| macOS | Intel | `CHM-Assistant-v0.3.0-mac-x64.dmg` (or `.zip`) |
+| Windows | x64 | `CHM-Assistant-v0.3.0-win-x64.exe` (installer) / `-portable.exe` |
+| Linux | x64 | `CHM-Assistant-v0.3.0-linux-x86_64.AppImage` / `-amd64.deb` |
+| Linux | arm64 | `CHM-Assistant-v0.3.0-linux-arm64.AppImage` / `-arm64.deb` |
+
+Asset naming: `CHM-Assistant-v{version}-{os}-{arch}.{ext}`, e.g. `CHM-Assistant-v0.3.0-win-x64.exe`.
 
 ### Quick start
 

@@ -16,7 +16,7 @@
 
 **CHM 助手**将 CHM 阅读与 Markdown 创作整合在同一款桌面应用中：打开 `.chm` 文件阅读，用 Markdown 维护帮助项目，一键编译并在内置阅读器中预览成品。
 
-**v0.1.0** 为首个公开发布版本，覆盖 MVP 核心能力：CHM 阅读、Markdown 创作、跨平台编译与内置预览。更多规划功能见 [docs/feature.md](docs/feature.md)。
+当前最新版本 **v0.3.0**：以交互体验重构为主（命令面板、完整快捷键、沉浸式阅读器、可撤销删除、暖色品牌），功能范围见 [docs/feature.md](docs/feature.md)，变更记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ### 界面一览
 
@@ -83,9 +83,17 @@ CHM 解析基于 [CHMLib](https://github.com/jedwing/CHMLib)（LGPL-2.1），通
 
 ## 安装
 
-从 [GitHub Releases](https://github.com/tagecode/chm-assistant/releases) 下载对应平台的安装包。
+从 [GitHub Releases](https://github.com/tagecode/chm-assistant/releases/latest) 下载最新版本（当前 **v0.3.0**）：
 
-产物命名：`CHM-Assistant-v{version}-{os}-{arch}.{ext}`（例如 `CHM-Assistant-v0.1.0-win-x64.exe`）。
+| 平台 | 架构 | 文件 |
+| --- | --- | --- |
+| macOS | Apple Silicon | `CHM-Assistant-v0.3.0-mac-arm64.dmg`（或 `.zip`） |
+| macOS | Intel | `CHM-Assistant-v0.3.0-mac-x64.dmg`（或 `.zip`） |
+| Windows | x64 | `CHM-Assistant-v0.3.0-win-x64.exe`（安装版）/ `CHM-Assistant-v0.3.0-win-x64-portable.exe`（绿色版） |
+| Linux | x64 | `CHM-Assistant-v0.3.0-linux-x86_64.AppImage` / `CHM-Assistant-v0.3.0-linux-amd64.deb` |
+| Linux | arm64 | `CHM-Assistant-v0.3.0-linux-arm64.AppImage` / `CHM-Assistant-v0.3.0-linux-arm64.deb` |
+
+产物命名：`CHM-Assistant-v{version}-{os}-{arch}.{ext}`，例如 `CHM-Assistant-v0.3.0-win-x64.exe`。
 
 ### 快速上手
 
