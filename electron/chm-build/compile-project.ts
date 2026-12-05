@@ -12,6 +12,7 @@ import {
   readUtf8NoBom,
   resolveMdPath,
 } from '../project-fs'
+import { toUserMessage } from '../error-text'
 import { generateHhcWithLineMap } from './hhc-generator'
 import { generateHhkWithLineMap } from './hhk-generator'
 import {
@@ -64,6 +65,15 @@ export function resolveProjectChmOutputPath(
   return path.join(rootPath, 'dist', outputName)
 }
 
+/** 日志里展示相对项目根的路径，避免把本机绝对路径写进编译面板。 */
+export function projectRelativePath(rootPath: string, absPath: string): string {
+  const rel = path.relative(rootPath, absPath)
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
+    return path.basename(absPath)
+  }
+  return rel.replace(/\\/g, '/')
+}
+
 /** 释放输出 CHM 路径：关闭阅读会话并删除旧文件（含重试）。 */
 export async function releaseChmOutputFile(
   chmPath: string,
@@ -85,7 +95,7 @@ export async function releaseChmOutputFile(
   }
   return {
     ok: false,
-    message: `无法写入 ${chmPath}：文件正被占用。请关闭本应用中该 CHM 的阅读标签、Windows 帮助查看器（hh.exe）或其他程序后重试。`,
+    message: `无法写入 ${path.basename(chmPath)}：文件正被占用。请关闭本应用中该 CHM 的阅读标签、Windows 帮助查看器（hh.exe）或其他程序后重试。`,
   }
 }
 
@@ -332,7 +342,7 @@ export async function compileProject(
     try {
       source = readUtf8NoBom(absMd)
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e)
+      const msg = toUserMessage(e)
       emit({ level: 'error', message: `读取失败：${msg}`, sourcePath: mdRel })
       return { ok: false, error: msg, logs }
     }
@@ -489,7 +499,10 @@ export async function compileProject(
       emit({ level: 'error', message: promoted.message })
       return { ok: false, error: promoted.message, logs }
     }
-    emit({ level: 'info', message: `已将编译产物写回：${chmPath}` })
+    emit({
+      level: 'info',
+      message: `已将编译产物写回：${projectRelativePath(rootPath, chmPath)}`,
+    })
     const finalHeader = validateChmItsfHeader(chmPath)
     if (!finalHeader.ok) {
       const err = `编译产物已写回，但校验失败：${finalHeader.message}`
@@ -506,6 +519,9 @@ export async function compileProject(
     }
   }
 
-  emit({ level: 'info', message: `编译成功：${chmPath}` })
+  emit({
+    level: 'info',
+    message: `编译成功：${projectRelativePath(rootPath, chmPath)}`,
+  })
   return { ok: true, chmPath, logs }
 }

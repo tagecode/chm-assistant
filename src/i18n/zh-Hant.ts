@@ -123,6 +123,8 @@ export const zhHant: Record<MessageKey, string> = {
   'composer.importAssets': '匯入資源',
   'composer.importDone': '已匯入並插入',
   'composer.preview': '預覽',
+  'composer.loadEditor': '載入編輯器',
+  'composer.loadEditorHint': '為了節省記憶體，點擊此處後才載入 Monaco 編輯器。',
   'composer.logLine': '行',
   'composer.tree.rename': '重新命名',
   'composer.tree.renameHint': '修改側欄標題；Markdown 頁面可修改檔名，資料夾可修改磁碟資料夾名（保留所在目錄）。',

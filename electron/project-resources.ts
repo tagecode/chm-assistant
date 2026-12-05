@@ -3,6 +3,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 
 import type { ChmProjectConfig } from '../src/shared/project'
+import { toUserMessage } from './error-text'
 import { readUtf8NoBom, resolveMdPath } from './project-fs'
 
 export const DEFAULT_ASSETS_DIR = 'assets'
@@ -167,7 +168,7 @@ export function importResourcesToProject(
     }
     return { ok: true, paths: copied, markdownSnippets: snippets }
   } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message : String(e) }
+    return { ok: false, message: toUserMessage(e) }
   }
 }
 

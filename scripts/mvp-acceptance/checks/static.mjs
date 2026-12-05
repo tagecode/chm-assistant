@@ -214,6 +214,43 @@ export function runStaticChecks() {
       : '需在 vite 构建时注入 CSP，并给 BrowserWindow 开启 sandbox',
   })
 
+  const errorTextPath = path.join(ROOT, 'electron/error-text.ts')
+  const errorTextSource = fs.existsSync(errorTextPath)
+    ? fs.readFileSync(errorTextPath, 'utf8')
+    : ''
+  const projectServiceSource = fs.readFileSync(
+    path.join(ROOT, 'electron/project-service.ts'),
+    'utf8',
+  )
+  const errorsSanitized =
+    errorTextSource.includes('export function toUserMessage') &&
+    projectServiceSource.includes('toUserMessage(') &&
+    !projectServiceSource.includes('message: e instanceof Error ? e.message : String(e)')
+  out.push({
+    id: 'static.errors.sanitized',
+    title: '主进程错误回显脱敏（不泄漏本机绝对路径）',
+    status: errorsSanitized ? 'pass' : 'fail',
+    message: errorsSanitized
+      ? 'toUserMessage 统一映射错误码并剥离绝对路径'
+      : '需新增 electron/error-text.ts 并在 project-service 等回显路径使用 toUserMessage',
+  })
+
+  const composerViewSource = fs.readFileSync(
+    path.join(ROOT, 'src/views/composer-view.tsx'),
+    'utf8',
+  )
+  const editorLazy =
+    composerViewSource.includes('editorArmed') &&
+    composerViewSource.includes("t('composer.loadEditor')")
+  out.push({
+    id: 'static.composer.editor-lazy',
+    title: '创作编辑器按需加载（点击后才载入 Monaco）',
+    status: editorLazy ? 'pass' : 'fail',
+    message: editorLazy
+      ? '切换文件后先渲染占位，点击才挂载 ComposerEditor'
+      : '创作视图需先占位，用户点击后再挂载编辑器',
+  })
+
   const locales = {
     'zh-Hans': path.join(ROOT, 'src/i18n/zh-Hans.ts'),
     'zh-Hant': path.join(ROOT, 'src/i18n/zh-Hant.ts'),

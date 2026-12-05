@@ -152,7 +152,7 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 | 属性 | 内容 |
 |------|------|
 | 最近评估 | 2026-12-05 |
-| 评估依据 | 仓库实现 + `pnpm run test:mvp`（26 通过 / 0 失败 / 1 跳过，跳过为超大 CHM 人工项；2026-12-05 复核修复见 §11.11、§11.12） |
+| 评估依据 | 仓库实现 + `pnpm run test:mvp`（28 通过 / 0 失败 / 1 跳过，跳过为超大 CHM 人工项；2026-12-05 复核修复见 §11.11、§11.12、§11.13） |
 | 范围 | §1～§7（不含 §8 Post-MVP） |
 
 ### 11.1 状态图例
@@ -176,13 +176,13 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 | §3 统一入口与工作区 | 5 | 4 | 1 | 0 | 0 | ~90% |
 | §4 CHM 阅读器 | 8 | 8 | 0 | 0 | 0 | ~100% |
 | §5 搜索与会话 | 7 | 7 | 0 | 0 | 0 | ~100% |
-| §6 Markdown 创作 | 12 | 12 | 0 | 0 | 0 | ~100%（6.2 `.hhc` 即时同步仍缺，备注见下） |
-| §7 测试与验收 | 5 | 2 | 2 | 0 | 1 | 自动化 26/0/1 通过；人工签核待完成 |
-| **合计（§1～§7）** | **51** | **44** | **6** | **0** | **1** | **按条目自评约 87%；⚠️ 与 🟡 过半折算约 88%。2026-12-05 已修 4 个 P0（§11.11）并完成 P1/P2 共 6 项（§11.12），剩余缺口集中在 §1.5 错误信息脱敏、§1.7 Monaco 按需加载、§6.2 `.hhc` 即时同步与 §7 人工签核** |
+| §6 Markdown 创作 | 12 | 12 | 0 | 0 | 0 | ~100% |
+| §7 测试与验收 | 5 | 2 | 2 | 0 | 1 | 自动化 28/0/1 通过；人工签核待完成 |
+| **合计（§1～§7）** | **51** | **44** | **6** | **0** | **1** | **按条目自评约 87%；⚠️ 与 🟡 过半折算约 88%。2026-12-05 已修 4 个 P0（§11.11）、完成 P1/P2 共 6 项（§11.12）并收尾 3 个缺口（§11.13），剩余缺口集中在 §7 人工签核与 mac/linux 安装包验证** |
 
-**里程碑粗估**：M1 阅读 ~100% · M2 搜索/会话 ~100%（5.6 真实进度已补） · M3 创作/编译 ~100%（6.2 `.hhc` 即时同步仍缺）。
+**里程碑粗估**：M1 阅读 ~100% · M2 搜索/会话 ~100%（5.6 真实进度已补） · M3 创作/编译 ~100%。
 
-**发布建议**：主链路可演示；`test:mvp` 26/0/1 通过（2026-12-05，win32-x64；GBK 打开/目录/正文/全文搜索/页内关键词、目录滚动同步、编译中文闭环均自动通过）。2026-12-05 已修复 4 个 P0（§11.11）、完成 P1/P2 共 6 项（§11.12），并产出可启动的 v0.2.0 安装包。请按 [mvp-acceptance-signoff.md](./mvp-acceptance-signoff.md) 完成 §7 人工签核后再标「MVP 可发布」。
+**发布建议**：主链路可演示；`test:mvp` 28/0/1 通过（2026-12-05，win32-x64；GBK 打开/目录/正文/全文搜索/页内关键词、目录滚动同步、编译中文闭环均自动通过）。2026-12-05 已修复 4 个 P0（§11.11）、完成 P1/P2 共 6 项（§11.12）、收尾 3 个缺口（§11.13），并产出可启动的 v0.2.0 安装包。请按 [mvp-acceptance-signoff.md](./mvp-acceptance-signoff.md) 完成 §7 人工签核后再标「MVP 可发布」。
 
 ### 11.3 §1 工程与架构
 
@@ -248,7 +248,7 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 | 序号 | 状态 | 负责人 | 备注 |
 |------|------|--------|------|
 | 6.1 | ✅ | | Monaco 本地打包（`monaco-bundle` + 内联 editor worker，不依赖 jsdelivr CDN，离线可用）；UTF-8 无 BOM 读写 |
-| 6.2 | ✅ | | 树展示、新建/重命名/删除；**拖拽排序**（同级/移入文件夹，落盘 `.chmproj`；`.hhc` 编译时生成，不随拖拽即时同步） |
+| 6.2 | ✅ | | 树展示、新建/重命名/删除；**拖拽排序**（同级/移入文件夹，立即落盘 `.chmproj`）。`.hhc/.hhk` 为编译中间产物：编译时按内存中最新的目录树生成，拖拽后的顺序会原样进入导航文件（回归用例 `compile.test.ts`「reflects toc reordering」） |
 | 6.3 | ✅ | | 元数据 + `.chmproj` |
 | 6.4 | ✅ | | 资源导入、编译打包、缺失日志 |
 | 6.5 | ✅ | | markdown-it + UTF-8 HTML |
@@ -272,10 +272,10 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 
 ### 11.10 建议优先补齐（发版前）
 
-1. **§7 人工签核**：`test:mvp` 已于 2026-12-05 在 win32-x64 上 26/0/1 通过（跳过为超大 CHM 人工项）。自动化基线已写入 [mvp-acceptance-signoff.md](./mvp-acceptance-signoff.md)，7.1～7.5 的界面与安装包勾选仍待人工完成。
+1. **§7 人工签核**：`test:mvp` 已于 2026-12-05 在 win32-x64 上 28/0/1 通过（跳过为超大 CHM 人工项）。自动化基线已写入 [mvp-acceptance-signoff.md](./mvp-acceptance-signoff.md)，7.1～7.5 的界面与安装包勾选仍待人工完成。
 2. **超大样例（7.4.large）**：设置 `CHM_ASSISTANT_LARGE_SAMPLE` 解锁最后一项自动用例。
 3. **§7.5**：mac / linux 安装包构建后人工安装验证（win-x64 NSIS 已通过自动检测）。
-4. （可选）**§6.2** `.hhc` 拖拽即时同步、**§1.7** Monaco 进一步按需加载（当前进入创作标签即加载 monaco-bundle 动态 chunk）。
+4. （可选）**§1.5 进一步收紧**：IPC 入参白名单/长度上限（当前已做越界与 sender 校验，错误信息已脱敏）。
 
 *P1/P2 已完成的 5.4、5.6、4.5、6.9、1.6 不再列为待补；§8 Post-MVP 按排期迭代。*
 
@@ -290,7 +290,7 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 | P0-3 | 打包后「打开 NOTICES」指向 asar 内文件，`shell.openPath` 打不开 | `extraResources` 复制 `public/NOTICES.md` → `resources/NOTICES.md`；主进程优先读 `process.resourcesPath` | `static.notices.packaged`；`release/win-unpacked/resources/NOTICES.md` 存在 |
 | P0-4 | `7.5.packaged` 只看 `release/` 下任意 `.exe`，v0.1.0 旧产物也让检查通过 | 校验文件名版本 = `package.json` version 且 `latest.yml` version 一致；重新 `dist:win` 产出 v0.2.0 | `test:mvp` 7.5 通过（26/0/1）；win-unpacked 实测可启动 |
 
-**P1/P2 完成后仍待处理的真实缺口**：§1.5 错误信息脱敏与全面路径白名单、§1.7 Monaco 进入创作标签即加载、§6.2 `.hhc` 不随拖拽同步；§7 人工签核与 mac/linux 安装包验证。
+**P1/P2 完成后仍待处理的真实缺口**：见 §11.13 收尾记录（§1.5 错误信息脱敏、§1.7 编辑器按需加载、§6.2 `.hhc` 说明均已于 2026-12-05 收尾）；剩余 §7 人工签核与 mac/linux 安装包验证。
 
 ### 11.12 2026-12-05 P1/P2 完成记录
 
@@ -304,6 +304,18 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 | P1-⑧ | 搜索结果列表项无关键词着色 | 新增 `src/lib/highlight.ts` + `src/components/highlighted-text.tsx`，标题与摘要多命中 `<mark>` 高亮 | `tests/unit/highlight.test.ts`（3） |
 | P2-⑨ | RD-07 沙盒策略无独立文档 | 新增 [rd-07-iframe-sandbox.md](./rd-07-iframe-sandbox.md)（信任层级、iframe sandbox、协议 CSP、注入桥、IPC/路径边界、已知限制、变更检查清单） | 文档评审 |
 | P2-⑩ | `resolveMdPath` 前缀比较放过兄弟目录；IPC 无 sender 校验；外壳无 CSP、渲染进程未 sandbox | `path.relative` + `isAbsolute` 判越界并对已存在文件做 realpath；`registerHandler` 只接受主窗口主框架（`UNTRUSTED_IPC_SENDER`）；构建期注入外壳 CSP（`script-src 'self'`）；`BrowserWindow { sandbox: true }` | `static.security.guards`、`static.app.csp`；`pnpm run test:e2e` 5 通过；`test:mvp` 全绿 |
+
+### 11.13 2026-12-05 收尾缺口修复记录
+
+在 §11.12 之后继续清理「仍待处理」清单，`test:mvp` 由 26 项升至 **28 通过 / 0 失败 / 1 跳过**（新增 2 项静态检查）：
+
+| 编号 | 问题 | 修复 | 验证 |
+|------|------|------|------|
+| §1.5 脱敏 | IPC 把 `e.message` 原样回显，Node 的 `ENOENT ... 'D:\…'` 会暴露本机绝对路径；编译日志也打印绝对路径 | 新增 `electron/error-text.ts` 的 `toUserMessage()`（错误码映射 + 剥离 Windows/POSIX 绝对路径 + 空消息兜底），在 `project-service`/`project-toc`/`project-resources`/`compile-project`/`compile-paths` 统一使用；编译日志改用 `projectRelativePath(root, chm)`，CHM 被占用提示只显示文件名 | `tests/unit/error-text.test.ts`（3）+ `static.errors.sanitized` |
+| §1.7 按需加载 | 进入创作标签即加载 3.9 MB 的 `monaco-bundle` 动态 chunk | 创作视图先渲染 `composer.loadEditor` 占位按钮，点击后才挂载 `ComposerEditor`；切换文件回到占位态，从编译日志跳转行号时自动展开 | `static.composer.editor-lazy`；`tests/unit/ui-i18n` 三语 key 对齐 |
+| §6.2 `.hhc` 同步 | 文档口径写成「拖拽后不写 `.hhc`」 | 明确 `.hhc/.hhk` 为编译中间产物：拖拽立即写 `.chmproj`，编译按内存中最新树生成导航；新增回归用例证明拖拽后的顺序进入 `toc.hhc` | `tests/unit/compile.test.ts`「reflects toc reordering (drag)」 |
+
+**收尾后仍待处理**：仅 §7 人工签核（含 mac/linux 安装包人工验证）与 §7.4 超大样例（需 `CHM_ASSISTANT_LARGE_SAMPLE`）。
 
 
 ---

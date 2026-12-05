@@ -120,6 +120,8 @@ export const zhHans = {
   'composer.importAssets': '导入资源',
   'composer.importDone': '已导入，已插入',
   'composer.preview': '预览',
+  'composer.loadEditor': '加载编辑器',
+  'composer.loadEditorHint': '为节省内存，点击此处后才载入 Monaco 编辑器。',
   'composer.logLine': '行',
   'composer.tree.rename': '重命名',
   'composer.tree.renameHint': '修改侧栏标题；Markdown 页面可修改文件名，文件夹可修改磁盘文件夹名（保留所在目录）。',

@@ -12,6 +12,7 @@ import type {
   TocMovePlacement,
 } from '../src/shared/project'
 import { compileProject } from './chm-build/compile-project'
+import { toUserMessage } from './error-text'
 import { wrapHtmlDocument } from './chm-build/md-to-html'
 import {
   importResourcesToProject,
@@ -76,8 +77,7 @@ export function saveProject(
     saveProjectConfig(rootPath, config)
     return { ok: true }
   } catch (e) {
-    const message = e instanceof Error ? e.message : String(e)
-    return { ok: false, message }
+    return { ok: false, message: toUserMessage(e) }
   }
 }
 
@@ -92,7 +92,7 @@ export function readProjectMarkdown(
     }
     return { ok: true, content: readUtf8NoBom(abs) }
   } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message : String(e) }
+    return { ok: false, message: toUserMessage(e) }
   }
 }
 
@@ -106,7 +106,7 @@ export function writeProjectMarkdown(
     writeUtf8NoBom(abs, content)
     return { ok: true }
   } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message : String(e) }
+    return { ok: false, message: toUserMessage(e) }
   }
 }
 

@@ -8,6 +8,7 @@ import {
   sanitizeDirName,
   uniquifyMdRelPath,
 } from './project-docs'
+import { toUserMessage } from './error-text'
 import { resolveMdPath, saveProjectConfig, titleFromMdPath, writeUtf8NoBom } from './project-fs'
 
 export type TocLocate = {
@@ -136,7 +137,7 @@ export function createTocFolder(
   try {
     fs.mkdirSync(path.join(rootPath, dirRel.replace(/\//g, path.sep)), { recursive: true })
   } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message : String(e) }
+    return { ok: false, message: toUserMessage(e) }
   }
   const node: ProjectTocNode = {
     id: crypto.randomUUID(),
@@ -204,7 +205,7 @@ export function createTocMarkdownPage(
     saveProjectConfig(rootPath, config)
     return { ok: true, config, mdPath: rel }
   } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message : String(e) }
+    return { ok: false, message: toUserMessage(e) }
   }
 }
 
@@ -289,7 +290,7 @@ export function renameTocNode(
           node.title = titleFromMdPath(rel)
         }
       } catch (e) {
-        return { ok: false, message: e instanceof Error ? e.message : String(e) }
+        return { ok: false, message: toUserMessage(e) }
       }
     }
   } else if (node.dirPath) {
@@ -322,7 +323,7 @@ export function renameTocNode(
         walkUpdatePathPrefix(config.toc, oldDir, newDirNorm)
         node.dirPath = newDirNorm
       } catch (e) {
-        return { ok: false, message: e instanceof Error ? e.message : String(e) }
+        return { ok: false, message: toUserMessage(e) }
       }
     }
   }

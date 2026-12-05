@@ -243,6 +243,14 @@ describe('project file generators', () => {
     expect(hhk).toContain('子页')
     expect(hhk.indexOf('A &amp; B')).not.toBe(hhk.indexOf('子页'))
   })
+  it('reflects toc reordering (drag) in the generated hhc', () => {
+    const dragged: ProjectTocNode[] = [
+      { id: 'b', title: 'B', mdPath: 'docs/b.md' },
+      { id: 'a', title: 'A', mdPath: 'docs/a.md' },
+    ]
+    const hhc = generateHhc(dragged, (md) => md.replace(/\.md$/i, '.html'))
+    expect(hhc.indexOf('docs/b.html')).toBeLessThan(hhc.indexOf('docs/a.html'))
+  })
 })
 
 describe('markdown compile helpers', () => {

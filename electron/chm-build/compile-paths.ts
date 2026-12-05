@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import type { HhpCompilerKind } from './hhp-generator'
+import { toUserMessage } from '../error-text'
 
 /** 与 project-resources 一致：构建目录内单段路径名是否 ASCII 安全 */
 export function isAsciiPathSegment(segment: string): boolean {
@@ -194,10 +195,9 @@ export function promoteStagedChmOutput(
     fs.copyFileSync(compilerChmPath, finalChmPath)
     return { ok: true }
   } catch (e) {
-    const detail = e instanceof Error ? e.message : String(e)
     return {
       ok: false,
-      message: `无法将编译产物复制到 ${finalChmPath}：${detail}`,
+      message: `无法将编译产物复制到 ${path.basename(finalChmPath)}：${toUserMessage(e)}`,
     }
   }
 }

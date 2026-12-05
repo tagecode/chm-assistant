@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Columns2,
   FilePlus,
+  FileText,
   Hammer,
   ImagePlus,
   RefreshCw,
@@ -124,6 +125,8 @@ export function ComposerView({
   const [config, setConfig] = useState<ChmProjectConfig | null>(null)
   const [activeMdPath, setActiveMdPath] = useState<string | null>(null)
   const [editorReadyPath, setEditorReadyPath] = useState<string | null>(null)
+  // 编辑器 chunk 体积较大：先占位，用户点击或从编译日志跳转时才载入
+  const [editorArmed, setEditorArmed] = useState(false)
   const [editorValue, setEditorValue] = useState('')
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -192,6 +195,11 @@ export function ComposerView({
       cancelled = true
     }
   }, [activeMdPath, rootPath])
+
+  useEffect(() => {
+    // 切换文件时回到「点击后加载」状态；从编译日志跳转行号时直接展开编辑器
+    setEditorArmed(pendingRevealLine.current != null)
+  }, [activeMdPath])
 
   useEffect(() => {
     if (
@@ -725,23 +733,39 @@ export function ComposerView({
             ) : null}
             <div className="min-h-0 flex-1">
               {activeMdPath ? (
-                editorReadyPath === activeMdPath ? (
-                  <ComposerEditor
-                    key={activeMdPath}
-                    ref={editorRef}
-                    filePath={activeMdPath}
-                    initialValue={editorValue}
-                    onChange={(v) => {
-                      setEditorValue(v)
-                      setDirty(true)
-                    }}
-                    onSave={handleEditorSave}
-                    loadingLabel={t('app.loading')}
-                  />
+                editorArmed ? (
+                  editorReadyPath === activeMdPath ? (
+                    <ComposerEditor
+                      key={activeMdPath}
+                      ref={editorRef}
+                      filePath={activeMdPath}
+                      initialValue={editorValue}
+                      onChange={(v) => {
+                        setEditorValue(v)
+                        setDirty(true)
+                      }}
+                      onSave={handleEditorSave}
+                      loadingLabel={t('app.loading')}
+                    />
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+                      {t('app.loading')}
+                    </div>
+                  )
                 ) : (
-                  <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-                    {t('app.loading')}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditorArmed(true)}
+                    className="flex h-full w-full flex-col items-center justify-center gap-2 px-6 text-center text-sm text-muted-foreground transition-colors hover:bg-accent/40"
+                  >
+                    <FileText aria-hidden className="size-6" />
+                    <span className="font-medium text-foreground">
+                      {t('composer.loadEditor')}
+                    </span>
+                    <span className="max-w-sm text-xs">
+                      {t('composer.loadEditorHint')}
+                    </span>
+                  </button>
                 )
               ) : (
                 <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
