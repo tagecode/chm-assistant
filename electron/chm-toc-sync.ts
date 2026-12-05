@@ -99,6 +99,39 @@ export const CHM_TOC_SYNC_SCRIPT = `<script id="chm-assistant-toc-sync">(functio
     if (max > 0) window.scrollTo(0, restoreRatio * max)
   })
 
+  window.addEventListener('keydown', function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return
+    var key = e.key
+    if (key !== ' ' && key !== '[' && key !== ']' && key !== 'PageDown' && key !== 'PageUp') return
+    var target = e.target
+    if (
+      target &&
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
+        target.isContentEditable)
+    ) {
+      return
+    }
+    e.preventDefault()
+    parent.postMessage(
+      {
+        channel: 'chm-assistant-reader-key',
+        key: key,
+        shiftKey: e.shiftKey,
+        dy: (key === ' ' && e.shiftKey ? -1 : 1) * window.innerHeight * 0.9,
+      },
+      '*',
+    )
+  })
+
+  window.addEventListener('message', function (e) {
+    if (!e.data || e.data.channel !== 'chm-assistant-page-scroll') return
+    var dy = Number(e.data.dy)
+    if (!isFinite(dy)) return
+    window.scrollBy(0, dy)
+  })
+
   window.addEventListener('message', function (e) {
     if (!e.data || e.data.channel !== 'chm-assistant-toc-anchors') return
     anchorIds = Array.isArray(e.data.anchorIds) ? e.data.anchorIds : []

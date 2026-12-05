@@ -5,6 +5,23 @@ import type { ChmTocItem } from '@/shared/electron'
 export const TOC_SYNC_ANCHORS_CHANNEL = 'chm-assistant-toc-anchors'
 export const TOC_SYNC_ACTIVE_CHANNEL = 'chm-assistant-toc-active'
 export const SCROLL_RESTORE_CHANNEL = 'chm-assistant-scroll-restore'
+export const PAGE_SCROLL_CHANNEL = 'chm-assistant-page-scroll'
+export const READER_KEY_CHANNEL = 'chm-assistant-reader-key'
+
+/** 解析 iframe 转发的翻页按键。 */
+export function parseReaderKey(data: unknown): { key: string } | null {
+  if (!data || typeof data !== 'object') return null
+  const payload = data as { channel?: unknown; key?: unknown }
+  if (payload.channel !== READER_KEY_CHANNEL || typeof payload.key !== 'string') return null
+  return { key: payload.key }
+}
+
+/** 让 iframe 内容按视口滚动（阅读器空格翻页）。 */
+export function sendPageScroll(iframe: HTMLIFrameElement | null, dy: number): void {
+  const win = iframe?.contentWindow
+  if (!win) return
+  win.postMessage({ channel: PAGE_SCROLL_CHANNEL, dy }, '*')
+}
 
 /** 下发当前页面的目录锚点列表给 iframe（RD-06 滚动同步）。 */
 export function sendTocSyncAnchors(

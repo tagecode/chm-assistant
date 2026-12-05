@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 
 import { useAppDialog } from '@/components/app-dialog'
+import { ResizeHandle } from '@/components/composer/resize-handle'
 import { Button } from '@/components/ui/button'
 import { ChmLoadingPanel } from '@/components/chm-loading-panel'
 import { HighlightedText } from '@/components/highlighted-text'
@@ -35,6 +36,8 @@ import { buildChmPageUrl } from '@/lib/chm-url'
 import { clearFindInChmIframe, findInChmIframe, previewFindInChmIframe } from '@/lib/find-in-chm-iframe'
 import {
   collectPageAnchors,
+  parseReaderKey,
+  sendPageScroll,
   parseTocSyncActive,
   sendScrollRestore,
   sendTocSyncAnchors,
@@ -91,15 +94,42 @@ function flattenTocRows(
   })
 }
 
+function filterTocItems(items: ChmTocItem[], query: string): ChmTocItem[] {
+  const needle = query.trim().toLowerCase()
+  if (!needle) return items
+  const walk = (nodes: ChmTocItem[]): ChmTocItem[] =>
+    nodes.flatMap((node) => {
+      const children = node.children?.length ? walk(node.children) : []
+      const hit = node.title.toLowerCase().includes(needle)
+      if (!hit && children.length === 0) return []
+      return [{ ...node, children: children.length > 0 ? children : node.children }]
+    })
+  return walk(items)
+}
+
+function flattenNavItems(items: ChmTocItem[]): ChmTocItem[] {
+  const out: ChmTocItem[] = []
+  const walk = (nodes: ChmTocItem[]) => {
+    for (const node of nodes) {
+      if (node.path) out.push(node)
+      if (node.children?.length) walk(node.children)
+    }
+  }
+  walk(items)
+  return out
+}
+
 function TocTree({
   items,
   currentPath,
   currentFragment,
   scrollSyncAnchor,
   moreLabel,
+  filter,
   onPick,
 }: {
   items: ChmTocItem[]
+  filter: string
   currentPath: string
   currentFragment: string
   scrollSyncAnchor: string | null
@@ -107,15 +137,20 @@ function TocTree({
   onPick: (item: ChmTocItem) => void
 }) {
   const [limit, setLimit] = useState(TOC_CHUNK_SIZE)
+  const filtered = useMemo(() => filterTocItems(items, filter), [items, filter])
   const rows = useMemo(() => {
     const out: TocRow[] = []
-    flattenTocRows(items, 0, 'toc', out)
+    flattenTocRows(filtered, 0, 'toc', out)
     return out
-  }, [items])
+  }, [filtered])
 
   useEffect(() => {
     setLimit(TOC_CHUNK_SIZE)
-  }, [items])
+  }, [items, filter])
+
+  if (rows.length === 0) {
+    return <p className="px-2 py-1.5 text-xs text-muted-foreground">{moreLabel}</p>
+  }
 
   const visible = rows.slice(0, limit)
   return (
@@ -959,12 +994,90 @@ export function ReaderView({
   const [sideCollapsed, setSideCollapsed] = useState(() =>
     readStoredFlag('chm:reader-side-collapsed', true),
   )
+  const [sidebarWidth, setSidebarWidth] = useState(() =>
+    readStoredNumber('chm:reader-sidebar-width', 272),
+  )
+  const [tocFilter, setTocFilter] = useState('')
   useEffect(() => {
     writeStoredFlag('chm:reader-toolbar-pinned', toolbarPinned)
   }, [toolbarPinned])
   useEffect(() => {
     writeStoredFlag('chm:reader-side-collapsed', sideCollapsed)
   }, [sideCollapsed])
+  useEffect(() => {
+    writeStoredNumber('chm:reader-sidebar-width', sidebarWidth)
+  }, [sidebarWidth])
+
+  const navigateTocPage = useCallback(
+    (direction: 1 | -1) => {
+      const navItems = flattenNavItems(tab.toc)
+      if (navItems.length === 0) return
+      const index = navItems.findIndex((item) => item.path === currentPath)
+      const next = index === -1 ? 0 : Math.min(navItems.length - 1, Math.max(0, index + direction))
+      if (next === index) return
+      onTocPick(navItems[next])
+    },
+    [currentPath, onTocPick, tab.toc],
+  )
+
+  useEffect(() => {
+    const frame = iframeRef.current
+    if (!frame) return
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== frame.contentWindow) return
+      const parsed = parseReaderKey(event.data)
+      if (!parsed) return
+      if (parsed.key === ' ') {
+        const height = frame.contentWindow?.innerHeight ?? 600
+        sendPageScroll(frame, Math.round(height * 0.9 * (event.data?.shiftKey ? -1 : 1)))
+        return
+      }
+      if (parsed.key === ']' || parsed.key === 'PageDown') navigateTocPage(1)
+      else if (parsed.key === '[' || parsed.key === 'PageUp') navigateTocPage(-1)
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [navigateTocPage, tab.id])
+
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      const target = event.target as HTMLElement | null
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return
+      }
+      const frame = iframeRef.current
+      const viewport = frame?.contentWindow?.innerHeight || 600
+      if (event.key === ' ' && !event.shiftKey) {
+        event.preventDefault()
+        sendPageScroll(frame, Math.round(viewport * 0.9))
+        return
+      }
+      if (event.key === ' ' && event.shiftKey) {
+        event.preventDefault()
+        sendPageScroll(frame, -Math.round(viewport * 0.9))
+        return
+      }
+      if (event.key === ']' || event.key === 'PageDown') {
+        event.preventDefault()
+        navigateTocPage(1)
+        return
+      }
+      if (event.key === '[' || event.key === 'PageUp') {
+        event.preventDefault()
+        navigateTocPage(-1)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [navigateTocPage])
   const toolbarExpanded = toolbarPinned || toolbarHover
   const locationLabel =
     breadcrumb.length > 0
@@ -1234,7 +1347,10 @@ export function ReaderView({
 
       <div className="flex min-h-0 flex-1">
         {sideCollapsed ? null : (
-        <aside className="flex w-[272px] shrink-0 flex-col border-r border-border/60 bg-card/30">
+        <aside
+          className="flex shrink-0 flex-col border-r border-border/60 bg-card/30"
+          style={{ width: sidebarWidth }}
+        >
           <SidePanelTabs
             side={side}
             sideLabel={sideLabel}
@@ -1243,6 +1359,17 @@ export function ReaderView({
               pushState({ sidePanel: key })
             }}
           />
+          {side === 'toc' ? (
+            <div className="border-b border-border/40 p-2">
+              <Input
+                value={tocFilter}
+                onChange={(event) => setTocFilter(event.target.value)}
+                placeholder={t('reader.tocFilter')}
+                aria-label={t('reader.tocFilter')}
+                className="h-8 text-xs"
+              />
+            </div>
+          ) : null}
           <div className="flex-1 overflow-auto p-3 text-sm">
             {side === 'toc' ? (
               tab.toc.length === 0 ? (
@@ -1250,10 +1377,11 @@ export function ReaderView({
               ) : (
                 <TocTree
                   items={tab.toc}
+                  filter={tocFilter}
                   currentPath={currentPath}
                   currentFragment={currentFragment}
                   scrollSyncAnchor={scrollSyncAnchor}
-                  moreLabel={t('reader.tocMore')}
+                  moreLabel={tocFilter.trim() ? t('reader.tocFilterEmpty') : t('reader.tocMore')}
                   onPick={onTocPick}
                 />
               )
@@ -1285,6 +1413,17 @@ export function ReaderView({
             )}
           </div>
         </aside>
+        )}
+        {sideCollapsed ? null : (
+          <ResizeHandle
+            orientation="vertical"
+            value={sidebarWidth}
+            min={220}
+            max={420}
+            defaultValue={272}
+            onChange={setSidebarWidth}
+            label={t('reader.sidebar.resize')}
+          />
         )}
         <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
           <div
@@ -1369,6 +1508,23 @@ function readStoredFlag(key: string, fallback: boolean): boolean {
     return value === '1'
   } catch {
     return fallback
+  }
+}
+
+function readStoredNumber(key: string, fallback: number): number {
+  try {
+    const value = Number(window.localStorage.getItem(key))
+    return Number.isFinite(value) && value > 0 ? value : fallback
+  } catch {
+    return fallback
+  }
+}
+
+function writeStoredNumber(key: string, value: number): void {
+  try {
+    window.localStorage.setItem(key, String(Math.round(value)))
+  } catch {
+    /* ignore */
   }
 }
 

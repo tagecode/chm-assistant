@@ -52,6 +52,8 @@
 | `Ctrl + Tab` / `Ctrl + Shift + Tab` | 循环切换标签 |
 | `Cmd/Ctrl + F` | 阅读器页内查找（显示命中数） |
 | `Cmd/Ctrl + G` / `Shift + Cmd/Ctrl + G` | 页内查找下一个 / 上一个 |
+| `Space` / `Shift + Space` | 阅读器向下 / 向上翻一屏 |
+| `[` / `]`、`PageUp` / `PageDown` | 阅读器上一页 / 下一页 |
 | `Cmd/Ctrl + 0` / `=` / `-` | 阅读器缩放重置 / 放大 / 缩小 |
 | `Cmd/Ctrl + Enter` | 编译当前创作项目 |
 | `Cmd/Ctrl + /` | 快捷键帮助 |
