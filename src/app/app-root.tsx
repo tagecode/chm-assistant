@@ -122,6 +122,7 @@ function AppInner() {
   const [activeTabId, setActiveTabId] = useState<string | null>(null)
   const [recents, setRecents] = useState<RecentEntry[]>([])
   const [overlay, setOverlay] = useState<Overlay>(null)
+  const overlayTriggerRef = useRef<HTMLElement | null>(null)
   const [metadata, setMetadata] = useState<AppMetadata>(browserMetadata)
   const [theme, setTheme] = useState<ThemeMode>('system')
   const [readerEncoding, setReaderEncoding] = useState('auto')
@@ -135,6 +136,17 @@ function AppInner() {
   const [dirtyTabIds, setDirtyTabIds] = useState<ReadonlySet<string>>(new Set())
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false)
+  const openOverlay = useCallback((next: Exclude<Overlay, null>) => {
+    const active = document.activeElement
+    overlayTriggerRef.current = active instanceof HTMLElement ? active : null
+    setOverlay(next)
+  }, [])
+
+  const closeOverlay = useCallback(() => {
+    setOverlay(null)
+    requestAnimationFrame(() => overlayTriggerRef.current?.focus())
+  }, [])
+
   const [exitPrompt, setExitPrompt] = useState<{
     mode: 'close' | 'quit'
     tabIds: string[]
@@ -363,7 +375,7 @@ function AppInner() {
       void (async () => {
         switch (action) {
           case 'new-project':
-            setOverlay(null)
+            closeOverlay()
             setScreen('home')
             setHomePendingAction('new-project')
             break
@@ -389,14 +401,14 @@ function AppInner() {
             break
           }
           case 'go-home':
-            setOverlay(null)
+            closeOverlay()
             setScreen('home')
             break
           case 'settings':
-            setOverlay('settings')
+            openOverlay('settings')
             break
           case 'about':
-            setOverlay('about')
+            openOverlay('about')
             break
           case 'save': {
             const tab = tabsRef.current.find((x) => x.id === activeTabId)
@@ -441,7 +453,7 @@ function AppInner() {
         }
       })()
     })
-  }, [activeTabId, openChmFromPath, openProjectTab, refreshRecent])
+  }, [activeTabId, closeOverlay, openChmFromPath, openOverlay, openProjectTab, refreshRecent])
 
   const handleReaderInitialPageReady = useCallback((tabId: string) => {
     if (chmOpeningWaitRef.current !== tabId) return
@@ -726,7 +738,7 @@ function AppInner() {
     const onKey = (event: KeyboardEvent) => {
       const meta = event.metaKey || event.ctrlKey
       if (event.key === 'Escape') {
-        setOverlay((current) => (current ? null : current))
+        if (overlay) closeOverlay()
         return
       }
       if (!meta || event.altKey) return
@@ -780,7 +792,7 @@ function AppInner() {
     const deviceFallbackClose = () => requestExit('close')
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [activeTabId, closeTab, requestExit, reopenClosedTab])
+  }, [activeTabId, closeOverlay, closeTab, overlay, requestExit, reopenClosedTab])
 
   // 标签栏溢出时显示「全部标签」入口。
   useEffect(() => {
@@ -887,7 +899,7 @@ function AppInner() {
       label: t('palette.newProject'),
       shortcut: `${modifier}N`,
       run: () => {
-        setOverlay(null)
+        closeOverlay()
         setScreen('home')
         setHomePendingAction('new-project')
       },
@@ -920,7 +932,7 @@ function AppInner() {
       label: t('palette.goHome'),
       shortcut: `${modifier}⇧H`,
       run: () => {
-        setOverlay(null)
+        closeOverlay()
         setScreen('home')
       },
     },
@@ -929,13 +941,13 @@ function AppInner() {
       group: 'actions',
       label: t('palette.settings'),
       shortcut: `${modifier},`,
-      run: () => setOverlay('settings'),
+      run: () => openOverlay('settings'),
     },
     {
       id: 'about',
       group: 'actions',
       label: t('palette.about'),
-      run: () => setOverlay('about'),
+      run: () => openOverlay('about'),
     },
     {
       id: 'save',
@@ -1041,7 +1053,7 @@ function AppInner() {
           size="sm"
           className="gap-1.5"
           onClick={() => {
-            setOverlay(null)
+            closeOverlay()
             setScreen('home')
           }}
         >
@@ -1136,7 +1148,7 @@ function AppInner() {
             variant="ghost"
             size="sm"
             className="gap-1.5 text-muted-foreground"
-            onClick={() => setOverlay('settings')}
+            onClick={() => openOverlay('settings')}
           >
             <Settings2 className="size-3.5" aria-hidden />
             {t('nav.settings')}
@@ -1145,7 +1157,7 @@ function AppInner() {
             variant="ghost"
             size="sm"
             className="gap-1.5 text-muted-foreground"
-            onClick={() => setOverlay('about')}
+            onClick={() => openOverlay('about')}
           >
             <Info className="size-3.5" aria-hidden />
             {t('nav.about')}
@@ -1225,10 +1237,10 @@ function AppInner() {
               setRecentMaxCount(count)
               void refreshRecent()
             }}
-            onBack={() => setOverlay(null)}
+            onBack={() => closeOverlay()}
           />
         ) : overlay === 'about' ? (
-          <AboutView metadata={metadata} onBack={() => setOverlay(null)} />
+          <AboutView metadata={metadata} onBack={() => closeOverlay()} />
         ) : screen === 'home' ? (
           <HomeView
             recents={recents}

@@ -33,6 +33,10 @@ html.chm-assistant-invert svg,
 html.chm-assistant-invert iframe {
   filter: invert(1) hue-rotate(180deg);
 }
+/* 大面积浅底图片（截图、白底图表）跟随整页反色，其余图片保留原色 */
+html.chm-assistant-invert img.chm-assistant-invert-image {
+  filter: none;
+}
 </style>`
 
 export const CHM_FIND_BRIDGE_SCRIPT = `<script id="chm-assistant-find-bridge">(function () {
@@ -64,8 +68,57 @@ export const CHM_FIND_BRIDGE_SCRIPT = `<script id="chm-assistant-find-bridge">(f
   function setInvert(enabled) {
     var root = document.documentElement
     if (!root) return
-    if (enabled) root.classList.add('chm-assistant-invert')
-    else root.classList.remove('chm-assistant-invert')
+    if (enabled) {
+      root.classList.add('chm-assistant-invert')
+      tuneImages()
+    } else {
+      root.classList.remove('chm-assistant-invert')
+    }
+  }
+
+  // 采样图片亮度：大面积不透明浅底图跟随反色（深色模式下不再刺眼），
+  // 其余图片保留原始颜色；取样失败（跨源画布被污染）时退回保留原色。
+  function tuneImage(img) {
+    if (img.__chmAssistantTuned) return
+    img.__chmAssistantTuned = true
+    var inspect = function () {
+      try {
+        var w = img.naturalWidth
+        var h = img.naturalHeight
+        if (!w || !h) return
+        var canvas = document.createElement('canvas')
+        canvas.width = 16
+        canvas.height = 16
+        var ctx = canvas.getContext('2d')
+        if (!ctx) return
+        ctx.drawImage(img, 0, 0, 16, 16)
+        var data = ctx.getImageData(0, 0, 16, 16).data
+        var sum = 0
+        var count = 0
+        var transparent = 0
+        for (var i = 0; i < data.length; i += 4) {
+          if (data[i + 3] < 32) {
+            transparent += 1
+            continue
+          }
+          sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]
+          count += 1
+        }
+        if (!count) return
+        var luminance = sum / count
+        var bigLight = luminance > 200 && transparent === 0 && w * h > 60000
+        img.classList.toggle('chm-assistant-invert-image', bigLight)
+      } catch (err) {
+        /* 跨源图片保持默认「还原原色」 */
+      }
+    }
+    if (img.complete) inspect()
+    else img.addEventListener('load', inspect, { once: true })
+  }
+
+  function tuneImages() {
+    var images = document.images || []
+    for (var i = 0; i < images.length; i += 1) tuneImage(images[i])
   }
 
   function optionsFrom(data) {

@@ -31,5 +31,8 @@ describe('CHM find bridge', () => {
     expect(CHM_FIND_BRIDGE_SCRIPT).toContain('chm-assistant-set-invert')
     expect(CHM_FIND_BRIDGE_SCRIPT).toContain('chm-assistant-invert')
     expect(CHM_FIND_BRIDGE_STYLE).toContain('html.chm-assistant-invert img')
+    expect(CHM_FIND_BRIDGE_STYLE).toContain('.chm-assistant-invert-image')
+    expect(CHM_FIND_BRIDGE_SCRIPT).toContain('tuneImage')
+    expect(CHM_FIND_BRIDGE_SCRIPT).toContain('bigLight')
   })
 })

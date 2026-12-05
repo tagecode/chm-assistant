@@ -188,6 +188,8 @@
 | 设置页搜索 | 设置页顶部搜索框按分区标题/说明/选项过滤 8 个分区，无匹配给出空态 | 设置 |
 | 反色保留图片 | 反色改由 CHM 页面内完成：根元素 `invert(1) hue-rotate(180deg)`，`img/video/canvas/svg/iframe` 再应用同一滤镜还原原色 | 阅读器「反色阅读」 |
 | 播报区域 | 查找命中、搜索进度与结果数补充 `role="status" aria-live="polite"` | 阅读器 |
+| 深色页面图片分级 | 反色时对图片取样（16×16 canvas 平均亮度 + 透明像素 + 面积）：大面积接近纯白且无透明的图片不再还原原色（`chm-assistant-invert-image` 使 `filter: none`，在深色页里自然变暗），其余图片保持原色 | 阅读器「反色阅读」 |
+| 浮层焦点返回 | 打开设置/关于前记录 `document.activeElement`，返回或 Esc 关闭后下一帧恢复焦点到触发按钮 | 设置 / 关于 |
 
 ### 验证
 
@@ -198,12 +200,12 @@
 - 第二批真实 Electron 冒烟：窗口标题随标签变化（`document.title` 保持 `CHM Assistant`，`BrowserWindow.setTitle` 已生效）、`Cmd+/` 快捷键对话框、文件树「筛选文件」空态。
 - 真实 Electron（开发版与生产包各跑一遍）脚本化验证：会话恢复 → 编辑产生 dirty 点 → `Cmd+K` 开面板并「保存」出现 toast、dirty 清除 → 关窗出现退出确认 → 取消后窗口仍在 → 不保存后窗口关闭。
 - 查找与设置冒烟：临时编译 `# Alpha / Alpha beta alpha BETA alphabet.` 的 CHM，查找「alpha」依次得到 4（默认）、3（全词）、1（区分大小写+全词）；点击「反色」后页面根元素带 `chm-assistant-invert` 且 `filter: invert(1) hue-rotate(180deg)`；设置页搜索「更新」仅剩「软件更新」分区、填入不存在关键词显示空态。
+- 图片分级冒烟：data URL 内联三张图（400×300 纯白、400×300 深灰、24×24 纯白）反色后，白色大图带 `chm-assistant-invert-image` 且 `filter: none`，深灰图与白色小图标保持双滤镜原色；设置页「返回」后焦点回到页头「设置」按钮。
 - 进程间细节：修复了「在编辑器中聚焦并产生 dirty 后打开任意 Radix 对话框导致 React 无限更新」的回归——根因是 ComposerView 的句柄注册 effect 依赖了每次渲染都变化的 `handleCompile`/`saveCurrent`，注册/注销反复触发父组件 dirty 集合更新；已改为 ref 转发最新实现、注册仅依赖 `tab.id`，dirty 通过独立回调上报。
 
 ### 尚未落地（建议下一轮）
 
-- 深色 CHM 页面的精细配色：反色滤镜保留图片原色后，仍有少量「已深色背景图片再次反色」的边界情况，如需完全精确需按元素逐个判断。
-- a11y 全量走查剩余项（列表/对话框的焦点返回、错误提示与状态的双通道播报、外部页面 iframe 的标签语义）。
+- a11y 全量走查剩余项（项目树拖拽的键盘替代、搜索结果与树过滤的焦点顺序、外部页面 iframe 的标签语义）。
 
 ## 六、附：本次评审中的「小事实」
 

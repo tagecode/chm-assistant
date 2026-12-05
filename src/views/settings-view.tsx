@@ -461,7 +461,9 @@ export function SettingsView({
           />
         </label>
         {compileTempError ? (
-          <p className="text-xs text-destructive">{t(compileTempError)}</p>
+          <p role="alert" className="text-xs text-destructive">
+            {t(compileTempError)}
+          </p>
         ) : null}
         {!compileTempDir.trim() ? (
           <p className="text-xs text-muted-foreground">{t('settings.compileTemp.defaultHint')}</p>
