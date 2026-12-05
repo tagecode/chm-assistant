@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="CHM 助手图标草案：深咖方形、奶油书页与金色羽毛">
+  <defs>
+    <linearGradient id="frame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7C4A22"/>
+      <stop offset="0.55" stop-color="#5A3418"/>
+      <stop offset="1" stop-color="#3E2410"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0" stop-color="#FBF4E7"/>
+      <stop offset="1" stop-color="#EBDCC3"/>
+    </linearGradient>
+    <linearGradient id="quill" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E7BE7A"/>
+      <stop offset="1" stop-color="#C98A3F"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="1024" height="1024" rx="229" fill="url(#frame)"/>
+  <!-- 书页堆叠 -->
+  <path d="M300 232h396a40 40 0 0 1 40 40v396a40 40 0 0 1-40 40H300a40 40 0 0 1-40-40V272a40 40 0 0 1 40-40z" fill="#D9C4A3" opacity="0.55" transform="translate(26 -26)"/>
+  <path d="M300 232h376a40 40 0 0 1 40 40v396a40 40 0 0 1-40 40H300a40 40 0 0 1-40-40V272a40 40 0 0 1 40-40z" fill="url(#paper)" transform="translate(12 -14)"/>
+  <!-- 左侧书脊阴影 -->
+  <path d="M262 268c0-20 16-36 36-36h24v520h-24c-20 0-36-16-36-36z" fill="#DCC9A9"/>
+  <!-- 羽毛 -->
+  <path d="M716 214c58 40 92 104 96 178 4 74-24 146-80 196-30 27-70 40-108 36l-4-34c62-2 118-30 156-76 34-41 52-92 48-144-3-58-28-112-70-150z" fill="url(#quill)"/>
+  <path d="M700 262c44 34 72 84 78 138 6 56-14 112-54 152-18 18-40 30-64 36l-10-28c52-16 92-56 104-108 11-48 0-99-26-142z" fill="#F0D3A2" opacity="0.55"/>
+  <path d="M612 604l46 18-40 34z" fill="#C98A3F"/>
+  <path d="M540 742c96-78 168-186 196-308" fill="none" stroke="#C98A3F" stroke-width="10" stroke-linecap="round"/>
+</svg>
