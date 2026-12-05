@@ -55,7 +55,9 @@ export function ChmOpeningOverlay({
   return (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center bg-background/75 backdrop-blur-sm"
+      role="dialog"
       aria-modal="true"
+      aria-label={title}
     >
       <div className="mx-4 w-full max-w-md rounded-xl border border-border/60 bg-card/95 shadow-lg">
         <ChmLoadingPanel title={title} fileName={fileName} hint={hint} />

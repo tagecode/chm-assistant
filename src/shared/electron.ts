@@ -11,6 +11,9 @@ export type { ChmProjectConfig, CompileLogLine, CompileProjectResult, ProjectLoa
 
 export type ThemeMode = 'system' | 'light' | 'dark' | 'sepia'
 
+/** 阅读器页面外观：跟随应用 / 浅色 / 反色 */
+export type ReaderPageTheme = 'auto' | 'light' | 'invert'
+
 /** 界面语言：system 表示跟随操作系统 */
 export type LocaleMode = 'system' | 'zh-Hans' | 'zh-Hant' | 'en'
 
@@ -106,6 +109,8 @@ export interface AppSettings {
   locale: LocaleMode
   /** 阅读器默认字符集提示：auto | utf-8 | gb18030 等 */
   readerEncoding: string
+  /** 阅读器页面默认外观（新打开的 CHM 生效） */
+  readerPageTheme: ReaderPageTheme
   /** 自定义 CHM 编译器路径；空字符串为自动 */
   chmCompilerPath: string
   /** 含非 ASCII 项目路径时的编译中转根目录；空为系统默认 */
@@ -220,6 +225,7 @@ export interface ElectronApi {
   setTheme: (theme: ThemeMode) => Promise<ThemeMode>
   setLocale: (locale: LocaleMode) => Promise<LocaleMode>
   setReaderEncoding: (encoding: string) => Promise<string>
+  setReaderPageTheme: (mode: ReaderPageTheme) => Promise<ReaderPageTheme>
   setChmCompilerPath: (path: string) => Promise<string>
   setCompileTempDir: (dir: string) => Promise<SetCompileTempDirResult>
   setRecentMaxCount: (count: number) => Promise<number>
@@ -230,6 +236,7 @@ export interface ElectronApi {
   getRecent: () => Promise<RecentEntry[]>
   addRecent: (entry: Omit<RecentEntry, 'openedAt'>) => Promise<RecentEntry[]>
   clearRecent: () => Promise<void>
+  removeRecent: (path: string, type: RecentEntry['type']) => Promise<RecentEntry[]>
   openChmDialog: () => Promise<string | null>
   openProjectDialog: () => Promise<string | null>
   createProjectInDirectory: (

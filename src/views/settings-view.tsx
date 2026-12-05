@@ -12,7 +12,13 @@ import {
   RECENT_MAX_COUNT_MAX,
   RECENT_MAX_COUNT_MIN,
 } from '@/shared/recent'
-import type { AppUpdateStatus, CompilerStatus, LocaleMode, ThemeMode } from '@/shared/electron'
+import type {
+  AppUpdateStatus,
+  CompilerStatus,
+  LocaleMode,
+  ReaderPageTheme,
+  ThemeMode,
+} from '@/shared/electron'
 
 interface SettingsViewProps {
   theme: ThemeMode
@@ -21,6 +27,8 @@ interface SettingsViewProps {
   onLocaleChange: (l: LocaleMode) => void
   readerEncoding: string
   onReaderEncodingChange: (v: string) => void
+  readerPageTheme: ReaderPageTheme
+  onReaderPageThemeChange: (v: ReaderPageTheme) => void
   chmCompilerPath: string
   onChmCompilerPathChange: (v: string) => void
   compileTempDir: string
@@ -47,6 +55,8 @@ export function SettingsView({
   onLocaleChange,
   readerEncoding,
   onReaderEncodingChange,
+  readerPageTheme,
+  onReaderPageThemeChange,
   chmCompilerPath,
   onChmCompilerPathChange,
   compileTempDir,
@@ -187,6 +197,29 @@ export function SettingsView({
                   : value === 'dark'
                     ? t('settings.theme.dark')
                     : t('settings.theme.sepia')}
+            </Button>
+          ))}
+        </div>
+      </section>
+
+      <section className="mb-5 space-y-3 rounded-xl border border-border/70 bg-card p-5 shadow-sm">
+        <h2 className="text-sm font-semibold text-foreground">{t('settings.readerPage')}</h2>
+        <p className="text-xs text-muted-foreground">{t('settings.readerPageHint')}</p>
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              ['auto', t('settings.readerPage.auto')],
+              ['light', t('settings.readerPage.light')],
+              ['invert', t('settings.readerPage.invert')],
+            ] as const
+          ).map(([value, label]) => (
+            <Button
+              key={value}
+              variant={readerPageTheme === value ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => onReaderPageThemeChange(value)}
+            >
+              {label}
             </Button>
           ))}
         </div>

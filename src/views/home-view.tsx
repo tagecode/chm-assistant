@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type DragEvent } from 'react'
-import { BookOpen, Clock, FolderKanban, FolderOpen } from 'lucide-react'
+import { BookOpen, Clock, Copy, FolderKanban, FolderOpen, X } from 'lucide-react'
 
+import { useToast } from '@/components/toast-context'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -43,6 +44,7 @@ export function HomeView({
   onPendingMenuActionHandled,
 }: HomeViewProps) {
   const { t } = useI18n()
+  const showToast = useToast().showToast
   const [projectOpen, setProjectOpen] = useState(false)
   const [pickedDir, setPickedDir] = useState<string | null>(null)
   const [projectTitle, setProjectTitle] = useState('')
@@ -143,6 +145,26 @@ export function HomeView({
     })
   }, [onOpenProjectTab, onRefreshRecent])
 
+  const handleCopyPath = useCallback(
+    async (path: string) => {
+      try {
+        await navigator.clipboard.writeText(path)
+        showToast({ message: t('workspace.tabs.copyPathDone'), variant: 'success' })
+      } catch {
+        showToast({ message: t('reader.copyFailed'), variant: 'error' })
+      }
+    },
+    [t, showToast],
+  )
+
+  const handleRemoveRecent = useCallback(
+    async (item: RecentEntry) => {
+      await window.electronAPI?.removeRecent(item.path, item.type)
+      onRefreshRecent()
+    },
+    [onRefreshRecent],
+  )
+
   return (
     <div
       className={cn(
@@ -162,17 +184,12 @@ export function HomeView({
         void handleDrop(e)
       }}
     >
-      <header className="space-y-3 rounded-2xl border border-border/60 bg-gradient-to-br from-card via-card to-accent/50 px-6 py-8 shadow-sm">
-        <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-          {t('home.welcome')}
-        </p>
-        <h1 className="text-3xl font-semibold tracking-tight text-balance">
-          {t('app.title')}
-        </h1>
-        <p className="max-w-xl text-muted-foreground">{t('app.motto')}</p>
+      <header className="space-y-2">
+        <h1 className="text-2xl font-semibold tracking-tight">{t('app.title')}</h1>
+        <p className="max-w-xl text-sm text-muted-foreground">{t('app.motto')}</p>
       </header>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Card
           role="button"
           tabIndex={0}
@@ -194,7 +211,7 @@ export function HomeView({
             <CardDescription>{t('home.openChmDesc')}</CardDescription>
           </CardHeader>
         </Card>
-        <Card className="flex h-full flex-col border-border/70 bg-card/80 transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md">
+        <Card className="flex h-full flex-col border-border/70 bg-card/80 transition hover:border-primary/40 hover:shadow-md">
           <CardHeader>
             <span className="mb-3 flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <FolderKanban className="size-5" aria-hidden />
@@ -220,35 +237,6 @@ export function HomeView({
             </Button>
           </CardFooter>
         </Card>
-        <Card
-          role="button"
-          tabIndex={0}
-          aria-label={t('home.recent')}
-          className="flex h-full cursor-pointer flex-col border-border/70 bg-card/80 transition outline-none hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring"
-          onClick={() =>
-            document.getElementById('home-recent')?.scrollIntoView({
-              behavior: 'smooth',
-              block: 'start',
-            })
-          }
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault()
-              document.getElementById('home-recent')?.scrollIntoView({
-                behavior: 'smooth',
-                block: 'start',
-              })
-            }
-          }}
-        >
-          <CardHeader>
-            <span className="mb-3 flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Clock className="size-5" aria-hidden />
-            </span>
-            <CardTitle>{t('home.recent')}</CardTitle>
-            <CardDescription>{t('home.recentDesc')}</CardDescription>
-          </CardHeader>
-        </Card>
       </div>
 
       <p className="text-center text-sm text-muted-foreground">
@@ -268,9 +256,18 @@ export function HomeView({
           ) : null}
         </div>
         {recents.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-border/80 py-10 text-center text-sm text-muted-foreground">
-            {t('home.recentEmpty')}
-          </p>
+          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border/80 px-6 py-12 text-center">
+            <Clock className="size-5 text-muted-foreground" aria-hidden />
+            <div className="space-y-1">
+              <p className="text-sm text-foreground">{t('home.recentEmpty')}</p>
+              <p className="max-w-sm text-xs text-muted-foreground">
+                {t('home.recentEmptyDesc')}
+              </p>
+            </div>
+            <Button size="sm" variant="outline" onClick={() => void handleOpenChm()}>
+              {t('home.openChm')}
+            </Button>
+          </div>
         ) : (
           <ul className="space-y-2">
             {recents.map((item) => {
@@ -315,6 +312,28 @@ export function HomeView({
                   onClick={() => void window.electronAPI?.revealPath(item.path)}
                 >
                   <FolderOpen className="size-3.5" aria-hidden />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
+                  aria-label={t('workspace.tabs.copyPath')}
+                  title={t('workspace.tabs.copyPath')}
+                  onClick={() => void handleCopyPath(item.path)}
+                >
+                  <Copy className="size-3.5" aria-hidden />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
+                  aria-label={t('home.removeRecent')}
+                  title={t('home.removeRecent')}
+                  onClick={() => void handleRemoveRecent(item)}
+                >
+                  <X className="size-3.5" aria-hidden />
                 </Button>
                 </div>
               </li>

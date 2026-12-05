@@ -15,6 +15,7 @@ import type {
   ChmOpenPhase,
   LocaleMode,
   PersistedWorkspaceTab,
+  ReaderPageTheme,
   RecentEntry,
   ThemeMode,
 } from '@/shared/electron'
@@ -124,6 +125,7 @@ function AppInner() {
   const [metadata, setMetadata] = useState<AppMetadata>(browserMetadata)
   const [theme, setTheme] = useState<ThemeMode>('system')
   const [readerEncoding, setReaderEncoding] = useState('auto')
+  const [readerPageTheme, setReaderPageTheme] = useState<ReaderPageTheme>('auto')
   const [chmCompilerPath, setChmCompilerPath] = useState('')
   const [compileTempDir, setCompileTempDir] = useState('')
   const [recentMaxCount, setRecentMaxCount] = useState(RECENT_MAX_COUNT_DEFAULT)
@@ -202,6 +204,7 @@ function AppInner() {
       setRecents(r)
       setTheme(s.theme)
       setReaderEncoding(s.readerEncoding)
+      setReaderPageTheme(s.readerPageTheme)
       setChmCompilerPath(s.chmCompilerPath ?? '')
       setCompileTempDir(s.compileTempDir ?? '')
       setRecentMaxCount(s.recentMaxCount)
@@ -1208,6 +1211,11 @@ function AppInner() {
             onLocaleChange={handleLocaleChange}
             readerEncoding={readerEncoding}
             onReaderEncodingChange={setReaderEncoding}
+            readerPageTheme={readerPageTheme}
+            onReaderPageThemeChange={(mode) => {
+              setReaderPageTheme(mode)
+              void window.electronAPI?.setReaderPageTheme(mode)
+            }}
             chmCompilerPath={chmCompilerPath}
             onChmCompilerPathChange={setChmCompilerPath}
             compileTempDir={compileTempDir}

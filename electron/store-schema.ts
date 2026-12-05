@@ -1,4 +1,10 @@
-import type { AppSettings, RecentEntry, ThemeMode, WorkspaceSession } from '../src/shared/electron'
+import type {
+  AppSettings,
+  ReaderPageTheme,
+  RecentEntry,
+  ThemeMode,
+  WorkspaceSession,
+} from '../src/shared/electron'
 import { RECENT_MAX_COUNT_DEFAULT } from '../src/shared/recent'
 
 export interface PersistedState extends AppSettings {
@@ -14,6 +20,7 @@ export const storeDefaults: PersistedState = {
   theme: 'system' as ThemeMode,
   locale: 'system',
   readerEncoding: 'auto',
+  readerPageTheme: 'auto' as ReaderPageTheme,
   readerEncodingByFile: {},
   readerInvertByFile: {},
   /** 空字符串表示自动检测（Unix 优先内置 chmcmd） */

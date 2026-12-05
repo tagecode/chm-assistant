@@ -872,8 +872,14 @@ export function ComposerView({
                   </button>
                 )
               ) : (
-                <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-                  {t('composer.pickFile')}
+                <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
+                  <FileText aria-hidden className="size-6 text-muted-foreground/70" />
+                  <p className="text-sm font-medium text-foreground">
+                    {t('composer.pickFile')}
+                  </p>
+                  <p className="max-w-sm text-xs text-muted-foreground">
+                    {t('composer.pickFileHint')}
+                  </p>
                 </div>
               )}
             </div>

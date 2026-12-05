@@ -43,7 +43,7 @@ import {
   resolveEffectiveChmEncoding,
   withStoredChmEncoding,
 } from './reader-encoding'
-import { resolveEffectiveChmInvert, withStoredChmInvert } from './reader-invert'
+import { chmInvertKey, withStoredChmInvert } from './reader-invert'
 import { searchChmSessionAsync } from './chm-search'
 import { getCompilerStatus } from './compiler-resolve'
 import {
@@ -75,6 +75,7 @@ import type { ChmProjectConfig, CompileLogLine, TocMovePlacement } from '../src/
 import { storeDefaults, type PersistedState } from './store-schema'
 import type {
   LocaleMode,
+  ReaderPageTheme,
   RecentEntry,
   ThemeMode,
   WorkspaceSession,
@@ -170,11 +171,17 @@ function resolveSessionEncoding(sessionId: string): string {
 
 function resolveSessionInvert(sessionId: string): boolean {
   const record = getSessionRecord(sessionId)
-  return resolveEffectiveChmInvert({
-    sessionOverride: sessionInvertOverride.get(sessionId),
-    stored: settingsStore.get('readerInvertByFile'),
-    filePath: record?.filePath,
-  })
+  const override = sessionInvertOverride.get(sessionId)
+  if (typeof override === 'boolean') return override
+  const stored = settingsStore.get('readerInvertByFile')
+  if (record?.filePath && typeof stored?.[chmInvertKey(record.filePath)] === 'boolean') {
+    return stored[chmInvertKey(record.filePath)]
+  }
+  // 没有按文件记忆时，按设置里的「阅读器页面外观」决定默认值
+  const pageTheme = settingsStore.get('readerPageTheme')
+  if (pageTheme === 'invert') return true
+  if (pageTheme === 'light') return false
+  return settingsStore.get('theme') === 'dark'
 }
 
 function getRecentMaxCount(): number {
@@ -364,6 +371,7 @@ function registerIpcHandlers() {
     theme: settingsStore.get('theme'),
     locale: settingsStore.get('locale'),
     readerEncoding: settingsStore.get('readerEncoding'),
+    readerPageTheme: settingsStore.get('readerPageTheme'),
     chmCompilerPath: settingsStore.get('chmCompilerPath') ?? '',
     compileTempDir: settingsStore.get('compileTempDir') ?? '',
     recentMaxCount: getRecentMaxCount(),
@@ -376,6 +384,17 @@ function registerIpcHandlers() {
     settingsStore.set('theme', theme)
     return theme
   })
+
+  registerHandler(
+    'settings:set-reader-page-theme',
+    (_event, mode: ReaderPageTheme) => {
+      if (!['auto', 'light', 'invert'].includes(mode)) {
+        return settingsStore.get('readerPageTheme')
+      }
+      settingsStore.set('readerPageTheme', mode)
+      return mode
+    },
+  )
 
   registerHandler('settings:set-locale', (_event, locale: LocaleMode) => {
     if (!isLocaleMode(locale)) {
@@ -497,6 +516,18 @@ function registerIpcHandlers() {
   registerHandler('recent:clear', () => {
     settingsStore.set('recent', [])
   })
+
+  registerHandler(
+    'recent:remove',
+    (_event, entry: { path: string; type: RecentEntry['type'] }) => {
+      if (!entry || typeof entry.path !== 'string') return settingsStore.get('recent')
+      const next = settingsStore
+        .get('recent')
+        .filter((item) => !(item.path === entry.path && item.type === entry.type))
+      settingsStore.set('recent', next)
+      return next
+    },
+  )
 
   registerHandler('workspace:get', () => settingsStore.get('workspace'))
 

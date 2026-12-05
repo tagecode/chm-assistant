@@ -6,14 +6,14 @@ test.describe('设置', () => {
     await page.getByRole('button', { name: '设置' }).click()
     await expect(page.getByRole('heading', { level: 1, name: '设置' })).toBeVisible()
 
-    await page.getByRole('button', { name: '深色' }).click()
+    await page.getByRole('button', { name: '深色' }).first().click()
     await expect(page.locator('html')).toHaveClass(/dark/)
 
     await page.getByRole('button', { name: '护眼（暖褐）' }).click()
     await expect(page.locator('html')).toHaveClass(/sepia/)
     await expect(page.locator('html')).not.toHaveClass(/\bdark\b/)
 
-    await page.getByRole('button', { name: '浅色' }).click()
+    await page.getByRole('button', { name: '浅色' }).first().click()
     await expect(page.locator('html')).not.toHaveClass(/sepia/)
     await expect(page.locator('html')).not.toHaveClass(/\bdark\b/)
 
@@ -24,7 +24,7 @@ test.describe('设置', () => {
 
     await page.getByRole('button', { name: 'English', exact: true }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Dark' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Dark' }).first()).toBeVisible()
 
     await page.getByRole('button', { name: 'Simplified Chinese' }).click()
     await expect(page.getByRole('heading', { level: 1, name: '设置' })).toBeVisible()

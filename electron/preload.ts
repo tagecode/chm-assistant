@@ -46,6 +46,8 @@ const electronApi: ElectronApi = {
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setTheme: (theme) => ipcRenderer.invoke('settings:set-theme', theme),
   setLocale: (locale) => ipcRenderer.invoke('settings:set-locale', locale),
+  setReaderPageTheme: (mode) =>
+    ipcRenderer.invoke('settings:set-reader-page-theme', mode),
   setReaderEncoding: (encoding) =>
     ipcRenderer.invoke('settings:set-reader-encoding', encoding),
   setChmCompilerPath: (compilerPath) =>
@@ -59,6 +61,7 @@ const electronApi: ElectronApi = {
   getRecent: () => ipcRenderer.invoke('recent:get'),
   addRecent: (entry) => ipcRenderer.invoke('recent:add', entry),
   clearRecent: () => ipcRenderer.invoke('recent:clear'),
+  removeRecent: (path, type) => ipcRenderer.invoke('recent:remove', { path, type }),
   openChmDialog: () => ipcRenderer.invoke('dialog:open-chm'),
   openProjectDialog: () => ipcRenderer.invoke('dialog:open-project'),
   createProjectInDirectory: (rootPath, title) =>

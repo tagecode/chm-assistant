@@ -167,7 +167,7 @@
 | 移除书签空壳 | 侧栏页签收敛为「目录 / 索引 / 搜索」，不再露出「书签（后续版本）」 | 阅读器 |
 | 设置/关于 Esc | 浮层状态下 `Esc` 关闭并回到工作区 | 设置 / 关于 |
 | 标签页语义 | `role=tablist` + `role=tab`（`aria-selected`），关闭按钮独立为真按钮（不再嵌套交互元素），键盘可达 | 标签条 |
-| 首页与可达性 | 「打开 CHM」「最近记录」卡改为可聚焦按钮（Enter/Space），拖入时整窗高亮 + 提示 | 首页 |
+| 首页与可达性 | 「打开 CHM」卡改为可聚焦按钮（Enter/Space），拖入时整窗高亮 + 提示 | 首页 |
 | 项目树 a11y | 重命名/删除 `aria-label` 走 i18n，`focus-within` 时显示操作按钮 | 创作页文件树 |
 | 窗口标题 | 随活动标签切换为「页面名 — CHM 助手」，回到首页恢复「CHM 助手」 | 全局 |
 | 在 Finder 中显示 | 最近记录行 hover 出现按钮，`shell.showItemInFolder` 打开所在目录 | 首页最近记录 |
@@ -179,10 +179,16 @@
 | 预览滚动同步 | 预览 HTML 的顶层块级元素标注 `data-line`，编辑器滚动时按视口首行定位并滚动预览（±1 行等价） | 创作页「预览」 |
 | 标签页增强 | 右键菜单（关闭其他/右侧/全部、复制路径、在文件管理器中显示）、中键关闭、溢出「全部标签」菜单、`Cmd/Ctrl+Shift+T` 重开关闭的标签（最多 10 个） | 标签条 |
 | 阅读位置持久化 | CHM bridge 回报 `scrollRatio`（0–1），会话持久化到 `ReaderUiState.scrollRatio`；重新打开标签时在页面加载后恢复 | 阅读器 |
+| 首页 IA 重构 | 去掉装饰 hero 与重复的「最近记录」卡片；首屏只保留「打开 CHM」与「新建/打开项目」两个主行动，最近记录单一入口；空态给出说明与「打开 CHM」按钮 | 首页 |
+| 最近记录行内操作 | 每行可复制路径、在文件管理器中显示、从最近记录中移除（新增 `recent:remove` IPC），操作按钮在 hover/focus 时出现 | 首页最近记录 |
+| 阅读器页面外观 | 设置新增「阅读器页面外观」（跟随应用 / 浅色 / 反色，持久化 `readerPageTheme`）；未按文件记忆时作为新打开 CHM 的反色默认值，单篇文档的工具栏开关仍可覆盖 | 设置 / 阅读器 |
+| 动效可访问性 | 全局 `prefers-reduced-motion` 规则关闭位移动画与长过渡；加载蒙层补 `role="dialog"` 与 `aria-label` | 全局 |
+| 创作页空态 | 未选页面时给出图标、说明与右键建页提示，不再只有一行灰字 | 创作页 |
 
 ### 验证
 
-- `npx tsc -b`、`pnpm run lint` 0 错误；`test:unit` 81 通过、`test:integration` 8 通过、`test:e2e` 7 通过；`pnpm run build` 成功。
+- `npx tsc -b`、`pnpm run lint` 0 错误；`test:unit` 84 通过、`test:integration` 8 通过、`test:e2e` 7 通过；`pnpm run build` 成功。
+- P2 真实 Electron 冒烟：最近记录行出现「复制路径 / 在文件管理器中显示 / 从最近记录中移除」，移除后记录与 store 同步清空并显示空态；设置页「阅读器页面外观」可见，选「反色」后 `readerPageTheme` 持久化，新开 CHM 会话的 `getChmSessionInvert` 返回 `true`。
 - 第三批真实 Electron 冒烟：标签右键菜单 6 项、`Cmd+Shift+T` 重开关闭的标签、长文档下编辑区滚动后预览跟随（79 个 `data-line` 块，预览 `scrollY` 305）。
 - 阅读位置端到端：临时编译 121 节长 CHM（`/tmp/chm-long-project/dist/长文档验收.chm`），种子会话 `scrollRatio: 0.5` 后重启恢复至 `scrollY 7479 / max 14958 = 0.500`；滚动到 90% 后写回会话 `scrollRatio: 0.9`。
 - 第二批真实 Electron 冒烟：窗口标题随标签变化（`document.title` 保持 `CHM Assistant`，`BrowserWindow.setTitle` 已生效）、`Cmd+/` 快捷键对话框、文件树「筛选文件」空态。
@@ -192,9 +198,9 @@
 ### 尚未落地（建议下一轮）
 
 - 查找面板大小写/全词选项。
-- 阅读器外观模型收敛为「应用外观 / 页面外观」两组。
-- 首页 IA 重构（去 hero、最近记录单一入口）、最近记录行内删除/复制路径。
-- `prefers-reduced-motion` 与深色下 CHM 页面配色检查；设置页搜索。
+- 设置页搜索（设置项已增至 8 组）。
+- 深色 CHM 页面的精细配色（当前「反色」用 `invert(1) hue-rotate(180deg)` 滤镜，图片颜色会一并反转；如需保留图片原色需按元素拆分样式）。
+- a11y 全量走查剩余项（部分列表/对话框的焦点返回、搜索结果播报）。
 
 ## 六、附：本次评审中的「小事实」
 
