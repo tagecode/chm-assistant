@@ -113,16 +113,27 @@ jobs:
       - name: Check if package exists in winget-pkgs
         id: winget_pkg
         shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           code=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/microsoft/winget-pkgs/contents/manifests/t/TageCode/CHMAssistant")
-          if [ "$code" = "200" ]; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "Package already in winget-pkgs; will use winget-releaser."
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-            echo "First WinGet submission; will use komac submit."
-          fi
+          case "$code" in
+            200)
+              echo "exists=true" >> "$GITHUB_OUTPUT"
+              echo "Package already in winget-pkgs; will use winget-releaser."
+              ;;
+            404)
+              echo "exists=false" >> "$GITHUB_OUTPUT"
+              echo "First WinGet submission; will use komac submit."
+              ;;
+            *)
+              echo "::error::Unexpected GitHub API status $code while checking winget-pkgs manifest"
+              exit 1
+              ;;
+          esac
 
       - name: Checkout
         if: steps.winget_pkg.outputs.exists != 'true'
