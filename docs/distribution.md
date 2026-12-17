@@ -46,7 +46,7 @@ Release 工作流（[`.github/workflows/release.yml`](../.github/workflows/relea
 ### 重跑与排障
 
 - **Chocolatey**：同一版本重复运行时会先查 `community.chocolatey.org/packages/chm-assistant/<版本>`，已存在则跳过 push（0.3.0 首次推送后处于审核队列期间也满足该条件）。
-- **WinGet**：`winget-releaser` 内部会执行 `komac sync-fork`，对落后很多的上游 fork 会因 GitHub diff 过大返回 422。工作流在调用它之前先用 GitHub ref API 把 fork 的 `master` 直接快进到 `microsoft/winget-pkgs` 的 `master`；若该步骤失败，检查 `WINGET_TOKEN` 是否仍对 fork 有写权限。
+- **WinGet**：`winget-releaser` 内部会执行 `komac sync-fork`，对落后很多的上游 fork 会因 GitHub diff 过大返回 422（`Sorry, this diff is taking too long to generate`）。工作流会先尽力用 GitHub ref API 快进 fork，但 fork 未包含上游提交对象时该 API 返回 404；若最终仍报 422，说明 fork 落后太多，**删除并重新 fork** `microsoft/winget-pkgs`（2026-12-18 对 tagecode/winget-pkgs 做过一次，当时无未合并 PR），然后重跑工作流。
 - **手动补发**：`gh workflow run publish-windows-packages.yml --ref main -f tag=v0.3.0`。
 
 ### 仓库 Secrets（必配）

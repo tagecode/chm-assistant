@@ -160,13 +160,16 @@ jobs:
 
       # winget-releaser 会先执行 `komac sync-fork`，对滞后很多的 fork 调 GitHub merge API 会报
       # 422（diff 过大）。这里先用 ref API 把 fork 的 master 直接快进到上游，避免该失败。
-      - name: Fast-forward WinGet fork to upstream
+      # 尽量先快进 fork（ref API 只能在 fork 已有该提交对象时成功）；失败不阻塞，
+      # 交给 winget-releaser 内部的 komac sync-fork 处理。fork 落后很多时该同步会 422，
+      # 需手动重建 fork（见 docs/distribution.md）。
+      - name: Fast-forward WinGet fork to upstream (best effort)
         if: steps.winget_pkg.outputs.exists == 'true'
+        continue-on-error: true
         shell: bash
         env:
           WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
         run: |
-          set -euo pipefail
           auth=(-H "Authorization: Bearer $WINGET_TOKEN" -H "Accept: application/vnd.github+json")
           owner=$(curl -fsSL "${auth[@]}" https://api.github.com/user | jq -r .login)
           upstream=$(curl -fsSL "${auth[@]}" https://api.github.com/repos/microsoft/winget-pkgs/commits/master | jq -r .sha)
@@ -174,10 +177,14 @@ jobs:
           if [ "$upstream" = "$current" ]; then
             echo "Fork already matches upstream ($current)."
           else
-            echo "Fast-forwarding $owner/winget-pkgs master $current -> $upstream"
-            curl -fsSL -X PATCH "${auth[@]}" -H "Content-Type: application/json" \
+            echo "Trying to fast-forward $owner/winget-pkgs master $current -> $upstream"
+            if curl -fsSL -X PATCH "${auth[@]}" -H "Content-Type: application/json" \
               "https://api.github.com/repos/$owner/winget-pkgs/git/refs/heads/master" \
-              -d "{\"sha\":\"$upstream\",\"force\":true}" > /dev/null
+              -d "{\"sha\":\"$upstream\",\"force\":true}" > /dev/null; then
+              echo "Fork fast-forwarded."
+            else
+              echo "::warning::Fork ref update failed; winget-releaser will attempt komac sync-fork."
+            fi
           fi
 
       - name: Update WinGet package (winget-releaser)
