@@ -85,7 +85,13 @@ jobs:
           if (-not (Test-Path $nupkg)) {
             throw "Expected nupkg not found: $nupkg"
           }
-          choco push $nupkg --source https://push.chocolatey.org/ --key $env:CHOCO_API_KEY
+          $page = "https://community.chocolatey.org/packages/chm-assistant/$version"
+          $status = curl.exe -s -o NUL -w "%{http_code}" $page
+          if ($status -eq "200") {
+            Write-Host "Chocolatey $version is already submitted (possibly pending moderation); skipping push."
+          } else {
+            choco push $nupkg --source https://push.chocolatey.org/ --key $env:CHOCO_API_KEY
+          }
 
   winget:
     name: Publish to WinGet (PR)
@@ -151,6 +157,28 @@ jobs:
           komac submit "packaging/winget/manifests/t/TageCode/CHMAssistant/${{ needs.resolve.outputs.version }}" \
             --yes \
             --token "$WINGET_TOKEN"
+
+      # winget-releaser 会先执行 `komac sync-fork`，对滞后很多的 fork 调 GitHub merge API 会报
+      # 422（diff 过大）。这里先用 ref API 把 fork 的 master 直接快进到上游，避免该失败。
+      - name: Fast-forward WinGet fork to upstream
+        if: steps.winget_pkg.outputs.exists == 'true'
+        shell: bash
+        env:
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          set -euo pipefail
+          auth=(-H "Authorization: Bearer $WINGET_TOKEN" -H "Accept: application/vnd.github+json")
+          owner=$(curl -fsSL "${auth[@]}" https://api.github.com/user | jq -r .login)
+          upstream=$(curl -fsSL "${auth[@]}" https://api.github.com/repos/microsoft/winget-pkgs/commits/master | jq -r .sha)
+          current=$(curl -fsSL "${auth[@]}" "https://api.github.com/repos/$owner/winget-pkgs/commits/master" | jq -r .sha)
+          if [ "$upstream" = "$current" ]; then
+            echo "Fork already matches upstream ($current)."
+          else
+            echo "Fast-forwarding $owner/winget-pkgs master $current -> $upstream"
+            curl -fsSL -X PATCH "${auth[@]}" -H "Content-Type: application/json" \
+              "https://api.github.com/repos/$owner/winget-pkgs/git/refs/heads/master" \
+              -d "{\"sha\":\"$upstream\",\"force\":true}" > /dev/null
+          fi
 
       - name: Update WinGet package (winget-releaser)
         if: steps.winget_pkg.outputs.exists == 'true'

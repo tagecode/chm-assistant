@@ -43,6 +43,12 @@ Release 工作流（[`.github/workflows/release.yml`](../.github/workflows/relea
    - **Chocolatey**：更新 nuspec → `choco pack` → `choco push`。
    - **WinGet**：若包已存在于 `winget-pkgs` 则用 `winget-releaser` 更新；否则用 **`komac submit`** 提交仓库内 manifest 开首个 PR（`komac new` 在 CI 非 TTY 环境不可用）。
 
+### 重跑与排障
+
+- **Chocolatey**：同一版本重复运行时会先查 `community.chocolatey.org/packages/chm-assistant/<版本>`，已存在则跳过 push（0.3.0 首次推送后处于审核队列期间也满足该条件）。
+- **WinGet**：`winget-releaser` 内部会执行 `komac sync-fork`，对落后很多的上游 fork 会因 GitHub diff 过大返回 422。工作流在调用它之前先用 GitHub ref API 把 fork 的 `master` 直接快进到 `microsoft/winget-pkgs` 的 `master`；若该步骤失败，检查 `WINGET_TOKEN` 是否仍对 fork 有写权限。
+- **手动补发**：`gh workflow run publish-windows-packages.yml --ref main -f tag=v0.3.0`。
+
 ### 仓库 Secrets（必配）
 
 | Secret | 平台 | 说明 |
