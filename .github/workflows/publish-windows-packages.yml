@@ -1,6 +1,11 @@
 name: Publish Windows Packages
 
 on:
+  # Release 工作流用 GITHUB_TOKEN 创建 Release，GitHub 会抑制其回传的 release 事件，
+  # 因此改为在 Build & Release 成功后触发；release 事件保留给手动创建的 Release。
+  workflow_run:
+    workflows: ['Build & Release']
+    types: [completed]
   release:
     types: [released]
   workflow_dispatch:
@@ -17,6 +22,7 @@ jobs:
   resolve:
     name: Resolve Windows installer
     runs-on: ubuntu-latest
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     outputs:
       tag: ${{ steps.asset.outputs.tag }}
       version: ${{ steps.asset.outputs.version }}
@@ -37,7 +43,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="${{ github.event.release.tag_name || inputs.tag }}"
+          TAG="${{ github.event.release.tag_name || github.event.workflow_run.head_branch || inputs.tag }}"
+          case "$TAG" in
+            v[0-9]*) ;;
+            *) echo "::error::Only tag runs publish packages (got '$TAG')"; exit 1 ;;
+          esac
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           node scripts/resolve-win-release-asset.mjs --tag "$TAG"
 
   chocolatey:

@@ -29,7 +29,7 @@ Release 工作流（[`.github/workflows/release.yml`](../.github/workflows/relea
 | 项 | 路径 / 说明 |
 |----|-------------|
 | Workflow | [`.github/workflows/publish-windows-packages.yml`](../.github/workflows/publish-windows-packages.yml) |
-| 触发 | GitHub Release 状态变为 **released**；或手动 `workflow_dispatch` 填写 tag |
+| 触发 | **Build & Release** 工作流成功完成后自动运行（`workflow_run`，解决 `GITHUB_TOKEN` 创建 Release 不触发 `release` 事件的问题）；手动创建的 Release 变为 **released**；或手动 `workflow_dispatch` 填写 tag |
 | Chocolatey 包 | [`packaging/chocolatey/`](../packaging/chocolatey/)（ID：`chm-assistant`） |
 | WinGet manifest | [`packaging/winget/`](../packaging/winget/)（ID：`TageCode.CHMAssistant`） |
 | 解析脚本 | [`scripts/resolve-win-release-asset.mjs`](../scripts/resolve-win-release-asset.mjs) |
@@ -38,7 +38,7 @@ Release 工作流（[`.github/workflows/release.yml`](../.github/workflows/relea
 ### 发版后流程
 
 1. `release.yml` 创建 GitHub Release（与现有一致）。
-2. Release **published** 后，`publish-windows-packages.yml` 自动运行：
+2. **Build & Release** 成功后，`publish-windows-packages.yml` 自动运行（`workflow_run`；仅 `v[0-9]*` 标签会继续，非成功构建直接跳过）：
    - 从 Release 资产中选取 `*-win-x64.exe`（排除 `elevate.exe` 等）。
    - **Chocolatey**：更新 nuspec → `choco pack` → `choco push`。
    - **WinGet**：若包已存在于 `winget-pkgs` 则用 `winget-releaser` 更新；否则用 **`komac submit`** 提交仓库内 manifest 开首个 PR（`komac new` 在 CI 非 TTY 环境不可用）。

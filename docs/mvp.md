@@ -192,9 +192,9 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 | 1.2 | ✅ | | shadcn/ui；浅色/深色/护眼（`sepia`） |
 | 1.3 | ✅ | | CHMLib vendoring；`native:rebuild` |
 | 1.4 | ✅ | | `chm_addon.node`；打开/枚举/读对象 |
-| 1.5 | 🟡 | | IPC + 错误码；`resolveMdPath` 已改为 `path.relative` + `isAbsolute` 判越界并对已存在文件做 realpath 校验（堵住兄弟目录前缀逃逸与符号链接）；所有 IPC 经 `registerHandler` 只接受主窗口主框架（`UNTRUSTED_IPC_SENDER`）；剩余缺口：错误信息仍可能含绝对路径，未做全面路径白名单审计 |
+| 1.5 | 🟡 | | IPC + 错误码；`resolveMdPath` 已改为 `path.relative` + `isAbsolute` 判越界并对已存在文件做 realpath 校验（堵住兄弟目录前缀逃逸与符号链接）；所有 IPC 经 `registerHandler` 只接受主窗口主框架（`UNTRUSTED_IPC_SENDER`）；错误信息已脱敏（§11.13）、IPC 入参已加白名单与长度上限（§11.14） |
 | 1.6 | ✅ | | 新增 [rd-07-iframe-sandbox.md](./rd-07-iframe-sandbox.md)（信任层级、iframe sandbox、`chm:` CSP、注入桥、IPC 边界、已知限制）；构建期注入应用外壳 CSP（`script-src 'self'`，不含 unsafe-eval）；`BrowserWindow` 启用 `sandbox: true` |
-| 1.7 | 🟡 | | Monaco `lazy`；进入创作标签仍会加载 Monaco |
+| 1.7 | ✅ | | Monaco `lazy`；编辑器骨架屏自动加载（v0.3.0，§11.13） |
 | 1.8 | ✅ | | `public/NOTICES.md`；关于页「打开 NOTICES」调用 `app:open-notices`。打包后经 `extraResources` 复制到 `resources/NOTICES.md`（asar 内文件 `shell.openPath` 打不开） |
 
 ### 11.4 §2 国际化与设置
@@ -205,8 +205,8 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 | 2.2 | ✅ | | 首页、阅读器、创作器、设置、关于 |
 | 2.3 | ✅ | | 跟随系统 + 固定语言 + `setLocale` 持久化 |
 | 2.4 | ✅ | | 阅读编码、主题、CHM 编译器设置 |
-| 2.5 | 🟡 | | 缺 key 回退为 key 不崩溃；无自动化冒烟用例 |
-| 2.6 | ✅ | | `electron-updater`：安装版启动后静默下载，退出或设置页重启时安装；绿色版不更新。渠道文件 `latest.yml` / `latest-mac.yml` / `latest-linux.yml` / `latest-linux-arm64.yml`。v0.2.0 Release 已补这四个文件；该版本已发出的安装包不含更新器，从下一个带更新器的版本起才会检查 |
+| 2.5 | 🟡 | | 缺 key 回退为 key 不崩溃；三语 key 一致性有单测（`tests/unit/ui-i18n.test.ts`） |
+| 2.6 | ✅ | | `electron-updater`：安装版启动后静默下载，退出或设置页重启时安装；绿色版不更新。渠道文件 `latest.yml` / `latest-mac.yml` / `latest-linux.yml` / `latest-linux-arm64.yml`。v0.2.0 Release 已补这四个文件；v0.3.0 安装包起包含更新器（未签名 macOS 安装包的自动更新会失败，见 [UNSIGNED_BUILD.md](./UNSIGNED_BUILD.md)） |
 
 ### 11.5 §3 统一入口与工作区
 
@@ -215,7 +215,7 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 | 3.1 | ✅ | | 三主入口 + 最近（CHM / 项目区分） |
 | 3.2 | ✅ | | 多标签；创作 dirty 关标签与切换页同一套保存确认 |
 | 3.3 | ✅ | | 同窗口阅读/创作标签 |
-| 3.4 | 🟡 | | 阅读：目录/索引/搜索；书签占位。创作：树 + 编译面板 |
+| 3.4 | 🟡 | | 阅读：目录/索引/搜索（书签面板已移除）。创作：树 + 编译面板 |
 | 3.5 | ✅ | | 菜单 + 首页拖放 `.chm` |
 
 ### 11.6 §4 CHM 阅读器
@@ -267,17 +267,23 @@ Monaco 与 markdown-it (6.1, 6.5) 在 6.6 前完成
 | 7.1 | ✅ | | `test:mvp` 自动通过：GBK 样例打开/目录/正文/全文搜索（fixture `test/fixtures/gbk/sample.chm` 已入库，`pnpm run fixture:gbk` 可重新生成，见 [gbk-fixture.md](./gbk-fixture.md)） |
 | 7.2 | ✅ | | `test:mvp` 自动通过：UTF-8 无 BOM + 编译 + 产物中文（已装 chmcmd/hhc） |
 | 7.3 | ⚠️ | | 核心 i18n key 三语自动（`static.i18n.core` 通过）；界面路径人工表未签核 |
-| 7.4 | 🟡 | | 损坏样例自动通过；超大样例（人工）缺 `CHM_ASSISTANT_LARGE_SAMPLE` |
-| 7.5 | 🟡 | | 校验改为「产物版本号 = 当前版本 + `latest.yml` version 一致」，v0.1.0 旧产物不再假通过；v0.2.0 NSIS + portable 已产出并实测启动（win-x64）；mac/linux 未人工安装验证 |
+| 7.4 | 🟡 | | 损坏样例自动通过；121 节长文档已完成端到端验证（阅读滚动与创作编辑）；人工超大样例仍缺 `CHM_ASSISTANT_LARGE_SAMPLE` |
+| 7.5 | 🟡 | | 校验改为「产物版本号 = 当前版本 + `latest.yml` version 一致」，v0.1.0 旧产物不再假通过；v0.2.0 NSIS + portable 已实测启动（win-x64）；v0.3.0 macOS x64 已自动构建并挂载验证（人工未签核）；win/linux 未人工安装验证 |
 
 ### 11.10 建议优先补齐（发版前）
 
-1. **§7 人工签核**：`test:mvp` 已于 2026-12-05 在 win32-x64 上 33/0/1 通过（跳过为超大 CHM 人工项）。自动化基线已写入 [mvp-acceptance-signoff.md](./mvp-acceptance-signoff.md)，7.1～7.5 的界面与安装包勾选仍待人工完成。
+1. **§7 人工签核**：`test:mvp` 已于 2026-12-05 在 win32-x64 上 33/0/1 通过（跳过为超大 CHM 人工项），v0.3.0 在 macOS x64 上同样 33/0/1。自动化基线已写入 [mvp-acceptance-signoff.md](./mvp-acceptance-signoff.md)，7.1～7.5 的界面与安装包勾选仍待人工完成。
 2. **超大样例（7.4.large）**：设置 `CHM_ASSISTANT_LARGE_SAMPLE` 解锁最后一项自动用例。
 3. **§7.5**：mac / linux 安装包构建后人工安装验证（win-x64 NSIS 已通过自动检测）。
 4. （可选）**§1.5 进一步收紧**：IPC 入参白名单/长度上限（当前已做越界与 sender 校验，错误信息已脱敏）。
 
 *P1/P2 已完成的 5.4、5.6、4.5、6.9、1.6 不再列为待补；§8 Post-MVP 按排期迭代。*
+
+### 11.15 2026-12-18 发版链路修复与文档对齐
+
+- **Windows 包管理器发布链路**：`publish-windows-packages.yml` 原触发条件 `release: types: [released]` 对 `release.yml` 用 `GITHUB_TOKEN` 创建的 Release 不会触发（GitHub 抑制递归），导致 v0.2.0/v0.3.0 的 Chocolatey/WinGet 包未更新，最近一次成功运行停留在 2026-05-24（v0.1.0）。已新增 `workflow_run`（`Build & Release` 完成后触发，仅成功时执行）并保留 `release` 与 `workflow_dispatch`，通过 `v[0-9]*` 校验 tag；同步更新 [distribution.md](./distribution.md)。v0.3.0 的包管理器发布已用 `workflow_dispatch` 补发。
+- **文档对齐**：重写 [interaction-review.md](./interaction-review.md) 的剩余清单，删除已完成的条目；本表 §1.5、§1.7、§2.5、§2.6、§3.4、§7.4、§7.5 状态按实际实现更新。
+- **死代码**：删除未被引用的旧脚手架 `src/components/app-shell.tsx`（249 行）。
 
 ### 11.11 2026-12-05 复核修复记录
 
