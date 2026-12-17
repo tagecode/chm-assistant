@@ -46,7 +46,7 @@ Release 工作流（[`.github/workflows/release.yml`](../.github/workflows/relea
 ### 重跑与排障
 
 - **Chocolatey**：同一版本重复运行时会先查 `community.chocolatey.org/packages/chm-assistant/<版本>`，已存在则跳过 push（0.3.0 首次推送后处于审核队列期间也满足该条件）。
-- **WinGet**：`winget-releaser` 内部会执行 `komac sync-fork`，对落后很多的上游 fork 会因 GitHub diff 过大返回 422（`Sorry, this diff is taking too long to generate`）。工作流会先尽力用 GitHub ref API 快进 fork，但 fork 未包含上游提交对象时该 API 返回 404；若最终仍报 422，说明 fork 落后太多：**必须删除该 fork（需要 `delete_repo` 权限，或在 GitHub 设置页 Danger Zone 删除）后重新 fork** `microsoft/winget-pkgs`，再重跑工作流。仅重命名旧 fork 无法绕过——同一用户对同一上游只能有一个 fork，`POST /forks` 会直接返回已有 fork（2026-12-18 旧 fork 已改名为 `tagecode/winget-pkgs-archive-2026`，等待删除重建）。
+- **WinGet**：`winget-releaser` 内部会执行 `komac sync-fork`，对落后很多的上游 fork 会因 GitHub diff 过大返回 422（`Sorry, this diff is taking too long to generate`）。工作流会先尽力用 GitHub ref API 快进 fork，但 fork 未包含上游提交对象时该 API 返回 404；若最终仍报 422，说明 fork 落后太多：**必须删除该 fork（需要 `delete_repo` 权限，或在 GitHub 设置页 Danger Zone 删除）后重新 fork** `microsoft/winget-pkgs`，再重跑工作流。仅重命名旧 fork 无法绕过——同一用户对同一上游只能有一个 fork，`POST /forks` 会直接返回已有 fork（2026-12-18 已按此处理：删除旧 fork 并重新 fork，随后 WinGet 工作流成功提交 [`microsoft/winget-pkgs#509627`](https://github.com/microsoft/winget-pkgs/pull/509627)）。
 - **手动补发**：`gh workflow run publish-windows-packages.yml --ref main -f tag=v0.3.0`。
 
 ### 仓库 Secrets（必配）
