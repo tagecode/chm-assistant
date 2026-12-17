@@ -64,6 +64,8 @@ const electronApi: ElectronApi = {
   removeRecent: (path, type) => ipcRenderer.invoke('recent:remove', { path, type }),
   openChmDialog: () => ipcRenderer.invoke('dialog:open-chm'),
   openProjectDialog: () => ipcRenderer.invoke('dialog:open-project'),
+  importChmToMarkdownProject: (chmPath, rootPath) =>
+    ipcRenderer.invoke('project:import-chm', { chmPath, rootPath }),
   createProjectInDirectory: (rootPath, title) =>
     ipcRenderer.invoke('project:create', { rootPath, title }),
   openChmSession: (filePath) => ipcRenderer.invoke('chm:open-session', filePath),

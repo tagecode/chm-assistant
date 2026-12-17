@@ -4,6 +4,7 @@ import type { LocaleMode } from '../src/shared/electron'
 
 export type AppMenuAction =
   | 'new-project'
+  | 'import-chm'
   | 'open-chm'
   | 'open-project'
   | 'go-home'
@@ -27,6 +28,7 @@ type MenuLocale = 'zh-Hans' | 'zh-Hant' | 'en'
 type MenuLabels = {
   file: string
   newProject: string
+  importChm: string
   openChm: string
   openProject: string
   goHome: string
@@ -62,6 +64,7 @@ const MENU_LABELS: Record<MenuLocale, MenuLabels> = {
   'zh-Hans': {
     file: '文件',
     newProject: '新建创作项目…',
+    importChm: '从 CHM 导入项目…',
     openChm: '打开 CHM…',
     openProject: '打开创作项目…',
     goHome: '返回首页',
@@ -90,6 +93,7 @@ const MENU_LABELS: Record<MenuLocale, MenuLabels> = {
   'zh-Hant': {
     file: '檔案',
     newProject: '新增創作專案…',
+    importChm: '從 CHM 匯入專案…',
     openChm: '開啟 CHM…',
     openProject: '開啟創作專案…',
     goHome: '返回首頁',
@@ -118,6 +122,7 @@ const MENU_LABELS: Record<MenuLocale, MenuLabels> = {
   en: {
     file: 'File',
     newProject: 'New Project…',
+    importChm: 'Import Project from CHM…',
     openChm: 'Open CHM…',
     openProject: 'Open Project…',
     goHome: 'Home',
@@ -219,6 +224,10 @@ export function rebuildApplicationMenu(
           label: labels.newProject,
           accelerator: 'CmdOrCtrl+N',
           click: () => sendAction('new-project'),
+        },
+        {
+          label: labels.importChm,
+          click: () => sendAction('import-chm'),
         },
         {
           label: labels.openProject,

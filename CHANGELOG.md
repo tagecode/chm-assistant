@@ -2,6 +2,14 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [未发布]
+
+### 新增
+
+- **CHM 转 Markdown 项目**：首页「从 CHM 导入项目」、应用菜单「文件 → 从 CHM 导入项目…」与命令面板均可触发；把 CHM 的 HTML 页面、HHC 目录树和引用图片转换为可编辑的 Markdown 创作项目（`chm-assistant.chmproj`），支持 GBK/UTF-8 自动检测、目录层级保留、资源下载到 `assets/`、导入后可直接编译。
+- 新增 `project:import-chm` IPC 与 `importChmToMarkdownProject` 桥接方法，返回值含 `pages/assets/warnings`。
+- 新增 HTML→Markdown 转换库（`src/lib/html-to-markdown.ts`，无 Electron 依赖、可单测）。
+
 ## [0.3.0] - 2026-12-05
 
 以「交互体验深度优化」为主的版本，覆盖评审文档 [docs/interaction-review.md](./docs/interaction-review.md) 的 P0 / P1 与大部分 P2 项。

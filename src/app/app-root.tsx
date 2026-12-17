@@ -130,7 +130,9 @@ function AppInner() {
   const [chmCompilerPath, setChmCompilerPath] = useState('')
   const [compileTempDir, setCompileTempDir] = useState('')
   const [recentMaxCount, setRecentMaxCount] = useState(RECENT_MAX_COUNT_DEFAULT)
-  const [homePendingAction, setHomePendingAction] = useState<'new-project' | null>(null)
+  const [homePendingAction, setHomePendingAction] = useState<
+    'new-project' | 'import-chm' | null
+  >(null)
   const [bootstrapped, setBootstrapped] = useState(false)
   const [closeTabPrompt, setCloseTabPrompt] = useState<{ tabId: string } | null>(null)
   const [dirtyTabIds, setDirtyTabIds] = useState<ReadonlySet<string>>(new Set())
@@ -387,6 +389,11 @@ function AppInner() {
             closeOverlay()
             setScreen('home')
             setHomePendingAction('new-project')
+            break
+          case 'import-chm':
+            closeOverlay()
+            setScreen('home')
+            setHomePendingAction('import-chm')
             break
           case 'open-chm': {
             const picked = await api.openChmDialog()
@@ -930,6 +937,16 @@ function AppInner() {
         closeOverlay()
         setScreen('home')
         setHomePendingAction('new-project')
+      },
+    },
+    {
+      id: 'import-chm',
+      group: 'actions',
+      label: t('palette.importChm'),
+      run: () => {
+        closeOverlay()
+        setScreen('home')
+        setHomePendingAction('import-chm')
       },
     },
     {

@@ -55,6 +55,7 @@ import {
 import { validateCompileTempDir } from './chm-build/compile-paths'
 import { resolveProjectChmOutputPath } from './chm-build/compile-project'
 import { createProjectInDirectory } from './project-bootstrap'
+import { importChmToMarkdownProject } from './chm-import'
 import {
   buildMarkdownPreviewHtml,
   compileProjectWithProgress,
@@ -588,6 +589,21 @@ function registerIpcHandlers() {
         return result
       }
       return { ok: true as const }
+    },
+  )
+
+  registerHandler(
+    'project:import-chm',
+    async (_event, payload: { chmPath: string; rootPath: string }) => {
+      if (
+        typeof payload !== 'object' ||
+        payload === null ||
+        !isAbsoluteFilePath(payload.chmPath) ||
+        !isAbsoluteFilePath(payload.rootPath)
+      ) {
+        return { ok: false as const, code: 'FS_INVALID' as const, message: '参数无效' }
+      }
+      return importChmToMarkdownProject(payload.rootPath, payload.chmPath)
     },
   )
 

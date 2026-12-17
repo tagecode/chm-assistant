@@ -24,6 +24,7 @@ The latest release is **v0.3.0**, focused on an interaction overhaul (command pa
 
 - **CHM reading** — TOC / index navigation, back/forward, full-text search, in-page find, GBK / UTF-8 encoding, multiple themes
 - **Markdown authoring** — Monaco editor, project tree, asset management, live preview, jump to line from compile logs
+- **CHM to Markdown** — use “Import Project from CHM…” on the home page (also in the File menu and command palette) with a `.chm` file and an empty folder to convert pages, TOC and referenced assets into an editable Markdown project
 - **One-click compile** — Generates `.hhp` / `.hhc` / `.hhk`, invokes platform compilers to produce `.chm`, opens the result in the built-in reader
 - **Cross-platform** — Consistent experience on macOS, Windows, and Linux; installers bundle `chmcmd` so no extra compiler setup is usually needed
 

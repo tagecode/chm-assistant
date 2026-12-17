@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type DragEvent } from 'react'
-import { BookOpen, Clock, Copy, FolderKanban, FolderOpen, X } from 'lucide-react'
+import { BookOpen, Clock, Copy, FileInput, FolderKanban, FolderOpen, X } from 'lucide-react'
 
 import { useToast } from '@/components/toast-context'
 import { Button } from '@/components/ui/button'
@@ -21,8 +21,19 @@ import {
 import { Input } from '@/components/ui/input'
 import { useI18n } from '@/i18n/i18n-context'
 import { cn } from '@/lib/utils'
-import type { RecentEntry } from '@/shared/electron'
+import type { MessageKey } from '@/i18n/zh-Hans'
+import type { ChmImportErrorCode, RecentEntry } from '@/shared/electron'
 import type { WorkspaceTab } from '@/types/workspace'
+
+const IMPORT_ERROR_KEY: Record<ChmImportErrorCode, MessageKey> = {
+  NATIVE_MISSING: 'import.errorNativeMissing',
+  FS_INVALID: 'import.errorFsInvalid',
+  OPEN_FAILED: 'import.errorOpenFailed',
+  ENUM_FAILED: 'import.errorEnumFailed',
+  DIR_NOT_EMPTY: 'import.errorDirNotEmpty',
+  NO_PAGES: 'import.errorNoPages',
+  IO_ERROR: 'import.errorIo',
+}
 
 interface HomeViewProps {
   recents: RecentEntry[]
@@ -30,7 +41,7 @@ interface HomeViewProps {
   onOpenProjectTab: (tab: WorkspaceTab) => void
   onClearRecent: () => void
   onRefreshRecent: () => void
-  pendingMenuAction?: 'new-project' | null
+  pendingMenuAction?: 'new-project' | 'import-chm' | null
   onPendingMenuActionHandled?: () => void
 }
 
@@ -50,6 +61,7 @@ export function HomeView({
   const [projectTitle, setProjectTitle] = useState('')
   const [createError, setCreateError] = useState<string | null>(null)
   const [dragActive, setDragActive] = useState(false)
+  const [importing, setImporting] = useState(false)
 
   const handleOpenChm = useCallback(async () => {
     const api = window.electronAPI
@@ -89,6 +101,39 @@ export function HomeView({
     [onOpenChmByPath, onOpenProjectTab, onRefreshRecent, showToast, t],
   )
 
+  const importChmProject = useCallback(async () => {
+    const api = window.electronAPI
+    if (!api || importing) return
+    const chmPath = await api.openChmDialog()
+    if (!chmPath) return
+    const dir = await api.openProjectDialog()
+    if (!dir) return
+    setImporting(true)
+    try {
+      const result = await api.importChmToMarkdownProject(chmPath, dir)
+      if (!result.ok) {
+        showToast({ message: t(IMPORT_ERROR_KEY[result.code]), variant: 'error' })
+        return
+      }
+      await api.addRecent({ type: 'project', path: result.projectPath })
+      onRefreshRecent()
+      showToast({
+        message: t('home.importChmDone', { count: result.pages }),
+        variant: 'success',
+      })
+      onOpenProjectTab({
+        id: crypto.randomUUID(),
+        kind: 'project',
+        title: result.title,
+        path: result.projectPath,
+      })
+    } catch {
+      showToast({ message: t('import.errorIo'), variant: 'error' })
+    } finally {
+      setImporting(false)
+    }
+  }, [importing, onOpenProjectTab, onRefreshRecent, showToast, t])
+
   const startNewProject = useCallback(() => {
     if (!window.electronAPI) return
     setPickedDir(null)
@@ -112,6 +157,12 @@ export function HomeView({
     onPendingMenuActionHandled?.()
     void startNewProject()
   }, [onPendingMenuActionHandled, pendingMenuAction, startNewProject])
+
+  useEffect(() => {
+    if (pendingMenuAction !== 'import-chm') return
+    onPendingMenuActionHandled?.()
+    void importChmProject()
+  }, [importChmProject, onPendingMenuActionHandled, pendingMenuAction])
 
   const confirmCreateProject = useCallback(async () => {
     const api = window.electronAPI
@@ -243,7 +294,7 @@ export function HomeView({
             <CardTitle>{t('home.newProject')}</CardTitle>
             <CardDescription>{t('home.newProjectDesc')}</CardDescription>
           </CardHeader>
-          <CardFooter className="mt-auto gap-2 pt-0">
+          <CardFooter className="mt-auto flex-wrap gap-2 pt-0">
             <Button
               size="sm"
               className="flex-1"
@@ -258,6 +309,16 @@ export function HomeView({
               onClick={() => void openExistingProject()}
             >
               {t('home.openProjectAction')}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="basis-full"
+              disabled={importing}
+              onClick={() => void importChmProject()}
+            >
+              <FileInput className="size-4" aria-hidden />
+              {importing ? t('home.importingChm') : t('home.importChm')}
             </Button>
           </CardFooter>
         </Card>

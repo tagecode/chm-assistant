@@ -86,6 +86,27 @@ export type ChmOpenErrorCode =
   | 'OPEN_FAILED'
   | 'ENUM_FAILED'
 
+export type ChmImportErrorCode =
+  | 'NATIVE_MISSING'
+  | 'FS_INVALID'
+  | 'OPEN_FAILED'
+  | 'ENUM_FAILED'
+  | 'DIR_NOT_EMPTY'
+  | 'NO_PAGES'
+  | 'IO_ERROR'
+
+export type ImportChmProjectResult =
+  | {
+      ok: true
+      projectPath: string
+      title: string
+      pages: number
+      assets: number
+      warnings: string[]
+    }
+  | { ok: false; code: ChmImportErrorCode; message: string }
+
+
 export type CompilerMessageKey =
   | 'ok.bundled'
   | 'ok.system'
@@ -187,6 +208,7 @@ export interface WorkspaceSession {
 
 export type AppMenuAction =
   | 'new-project'
+  | 'import-chm'
   | 'open-chm'
   | 'open-project'
   | 'go-home'
@@ -241,6 +263,10 @@ export interface ElectronApi {
   removeRecent: (path: string, type: RecentEntry['type']) => Promise<RecentEntry[]>
   openChmDialog: () => Promise<string | null>
   openProjectDialog: () => Promise<string | null>
+  importChmToMarkdownProject: (
+    chmPath: string,
+    rootPath: string,
+  ) => Promise<ImportChmProjectResult>
   createProjectInDirectory: (
     rootPath: string,
     title: string,

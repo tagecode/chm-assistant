@@ -16,6 +16,7 @@ import { CHM_TOC_SYNC_SCRIPT } from './chm-toc-sync'
 import type { ChmProjectConfig } from '../src/shared/project'
 import { loadProjectConfig, readUtf8NoBom } from './project-fs'
 import { createProjectInDirectory } from './project-bootstrap'
+import { importChmToMarkdownProject } from './chm-import'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.join(__dirname, '..')
@@ -540,6 +541,45 @@ function checkPackagedArtifacts() {
   })
 }
 
+async function checkChmImport() {
+  const fixture = path.join(ROOT, 'test/fixtures/gbk/sample.chm')
+  if (!fs.existsSync(fixture)) {
+    record({
+      id: '7.6.chm-import',
+      title: '从 CHM 导入 Markdown 项目',
+      status: 'skip',
+      message: '缺少样例 CHM',
+    })
+    return
+  }
+  const scratch = path.join(
+    ROOT,
+    `test-results/_acceptance-scratch/import-chm-${Date.now()}`,
+  )
+  fs.mkdirSync(scratch, { recursive: true })
+  const result = await importChmToMarkdownProject(scratch, fixture)
+  if (!result.ok) {
+    record({
+      id: '7.6.chm-import',
+      title: '从 CHM 导入 Markdown 项目',
+      status: 'fail',
+      message: result.code,
+    })
+    return
+  }
+  const config = loadProjectConfig(scratch)
+  const defaultOk =
+    !!config && fs.existsSync(path.join(scratch, config.defaultPage))
+  record({
+    id: '7.6.chm-import',
+    title: '从 CHM 导入 Markdown 项目',
+    status: config && config.toc.length > 0 && defaultOk && result.pages > 0 ? 'pass' : 'fail',
+    message: `pages=${result.pages} assets=${result.assets} toc=${
+      config?.toc.length ?? 0
+    }${result.warnings.length ? ` warnings=${result.warnings.length}` : ''}`,
+  })
+}
+
 async function main() {
   record({
     id: 'native.load',
@@ -557,6 +597,7 @@ async function main() {
   await checkLargeChm()
   await checkCompileUtf8()
   await checkTocScrollSync()
+  await checkChmImport()
   checkPackagedArtifacts()
 
   const outDir = path.join(ROOT, 'test-results')
